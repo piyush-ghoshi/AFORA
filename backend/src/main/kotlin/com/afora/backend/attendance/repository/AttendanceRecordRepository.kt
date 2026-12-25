@@ -33,6 +33,30 @@ interface AttendanceRecordRepository : JpaRepository<AttendanceRecord, Long> {
               com.afora.backend.attendance.entity.AttendanceStatus.PRESENT,
               com.afora.backend.attendance.entity.AttendanceStatus.LATE
           )
+        """
+    )
+    fun countAttendedAll(@Param("studentId") studentId: Long): Long
+
+    @Query(
+        """
+        SELECT COUNT(ar) FROM AttendanceRecord ar
+        WHERE ar.student.id = :studentId
+          AND ar.status NOT IN (
+              com.afora.backend.attendance.entity.AttendanceStatus.ON_LEAVE,
+              com.afora.backend.attendance.entity.AttendanceStatus.EXCUSED
+          )
+        """
+    )
+    fun countCountableAll(@Param("studentId") studentId: Long): Long
+
+    @Query(
+        """
+        SELECT COUNT(ar) FROM AttendanceRecord ar
+        WHERE ar.student.id = :studentId
+          AND ar.status IN (
+              com.afora.backend.attendance.entity.AttendanceStatus.PRESENT,
+              com.afora.backend.attendance.entity.AttendanceStatus.LATE
+          )
           AND (:semesterId IS NULL OR ar.lectureSession.semesterId = :semesterId)
         """
     )

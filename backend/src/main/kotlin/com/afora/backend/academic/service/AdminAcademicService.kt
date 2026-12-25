@@ -100,8 +100,8 @@ class AdminAcademicService(
         return list.map { st ->
             val sid = st.id ?: 0L
             val profile = profiles[sid]
-            val attended = attendanceRecordRepository?.countAttended(sid, null) ?: 0L
-            val countable = attendanceRecordRepository?.countCountable(sid, null) ?: 0L
+            val attended = attendanceRecordRepository?.countAttendedAll(sid) ?: 0L
+            val countable = attendanceRecordRepository?.countCountableAll(sid) ?: 0L
             val pct = if (countable > 0) Math.round((attended.toDouble() / countable.toDouble()) * 1000.0) / 10.0 else 0.0
             val enrolled = enrollmentsByStudent[sid].orEmpty().mapNotNull { it.classSection?.name }
             StudentSummaryResponse(
