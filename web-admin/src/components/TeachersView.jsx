@@ -125,7 +125,7 @@ export default function TeachersView({
         <div className="card" style={{ padding: '16px', background: 'var(--bg-surface)' }}>
           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Academic Departments</div>
           <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--primary-500)', marginTop: '4px' }}>
-            {departments.length || 3} Departments
+            {departments.length} Departments
           </div>
           <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Institutional Units</div>
         </div>
@@ -133,9 +133,11 @@ export default function TeachersView({
         <div className="card" style={{ padding: '16px', background: 'var(--bg-surface)' }}>
           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Avg. Teaching Workload</div>
           <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--success)', marginTop: '4px' }}>
-            14.5 Hrs / Wk
+            {teachers.length > 0
+              ? (teachers.reduce((sum, t) => sum + (t.weeklyHours || 0), 0) / teachers.length).toFixed(1)
+              : '0.0'} Hrs / Wk
           </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Within Regulatory Norms</div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Computed from active timetable</div>
         </div>
 
         <div className="card" style={{ padding: '16px', background: 'var(--bg-surface)' }}>

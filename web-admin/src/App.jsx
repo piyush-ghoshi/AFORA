@@ -59,17 +59,7 @@ export default function App() {
 
   const loadAllData = async () => {
     try {
-      const [
-        progList,
-        brList,
-        tList,
-        subList,
-        stList,
-        secList,
-        slotList,
-        examList,
-        noticeList
-      ] = await Promise.all([
+      const results = await Promise.allSettled([
         api.getPrograms(),
         api.getBranches(),
         api.getTeachers(),
@@ -81,16 +71,28 @@ export default function App() {
         api.getNotifications()
       ]);
 
-      setPrograms(progList || []);
-      setBranches(brList || []);
-      setTeachers(tList || []);
-      setSubjects(subList || []);
-      setStudents(stList || []);
-      setClassSections(secList || []);
-      setTimetableSlots(slotList || []);
-      setExamSchedules(examList || []);
-      setNotifications(noticeList || []);
-      setIsConnected(true);
+      const [progRes, brRes, tRes, subRes, stRes, secRes, slotRes, examRes, noticeRes] = results;
+
+      if (progRes.status === 'fulfilled') setPrograms(progRes.value || []);
+      if (brRes.status === 'fulfilled') setBranches(brRes.value || []);
+      if (tRes.status === 'fulfilled') setTeachers(tRes.value || []);
+      if (subRes.status === 'fulfilled') setSubjects(subRes.value || []);
+      if (stRes.status === 'fulfilled') setStudents(stRes.value || []);
+      if (secRes.status === 'fulfilled') setClassSections(secRes.value || []);
+      if (slotRes.status === 'fulfilled') setTimetableSlots(slotRes.value || []);
+      if (examRes.status === 'fulfilled') setExamSchedules(examRes.value || []);
+      if (noticeRes.status === 'fulfilled') setNotifications(noticeRes.value || []);
+
+      const failures = results.filter(r => r.status === 'rejected');
+      if (failures.length === results.length) {
+        setIsConnected(false);
+        showNotification(`Connection error: ${failures[0].reason?.message || 'Unable to reach backend'}`, 'error');
+      } else if (failures.length > 0) {
+        setIsConnected(true);
+        showNotification(`Partial sync warning: ${failures[0].reason?.message || 'Some data failed to load'}`, 'error');
+      } else {
+        setIsConnected(true);
+      }
     } catch (err) {
       console.error('Failed to load data:', err);
       setIsConnected(false);

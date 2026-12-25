@@ -28,8 +28,9 @@ export async function request(path, options = {}) {
     let errorMsg = `HTTP Error ${response.status}: ${response.statusText}`;
     try {
       const errJson = await response.json();
-      if (errJson.message) errorMsg = errJson.message;
-      else if (errJson.error) errorMsg = errJson.error;
+      if (typeof errJson.message === 'string') errorMsg = errJson.message;
+      else if (typeof errJson.error?.message === 'string') errorMsg = errJson.error.message;
+      else if (typeof errJson.error === 'string') errorMsg = errJson.error;
     } catch {
       // ignore
     }
