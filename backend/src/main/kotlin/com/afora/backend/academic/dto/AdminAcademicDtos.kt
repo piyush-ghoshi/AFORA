@@ -138,7 +138,12 @@ data class TeacherSummaryResponse(
     val fullName: String,
     val email: String,
     val department: String,
-    val designation: String?
+    val designation: String?,
+    val phone: String? = null,
+    val officeLocation: String? = null,
+    val specialization: String? = null,
+    val assignedSections: List<String> = emptyList(),
+    val weeklyHours: Double = 0.0
 )
 
 @Schema(description = "Summary of a subject for selection dropdowns")
@@ -162,5 +167,14 @@ data class StudentSummaryResponse(
     val embeddingCount: Int = 0,
     val faceStatus: String = "NONE",
     val faceModelId: String? = null,
-    val faceRegisteredAt: String? = null
+    val faceRegisteredAt: String? = null,
+    val email: String? = null,
+    val phone: String? = null,
+    val semester: String? = null,
+    val gender: String? = null,
+    val totalSessions: Long = 0L,
+    val attendedSessions: Long = 0L,
+    val missedSessions: Long = 0L,
+    val attendancePercentage: Double = 0.0,
+    val enrolledSections: List<String> = emptyList()
 )

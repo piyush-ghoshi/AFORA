@@ -53,5 +53,6 @@ data class StudentDashboardStats(
 data class TeacherDashboardStats(
     val todaySchedule: List<LectureSession>,
     val pendingLeaveRequests: Int,
-    val pendingQueries: Int
+    val pendingQueries: Int,
+    val weeklyTimetable: List<TimetableSlot> = emptyList()
 )

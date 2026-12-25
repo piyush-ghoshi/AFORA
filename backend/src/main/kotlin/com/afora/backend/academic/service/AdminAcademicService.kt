@@ -31,7 +31,9 @@ class AdminAcademicService(
     private val faceProfileService: com.afora.backend.facerecognition.service.FaceProfileService,
     private val userRepository: com.afora.backend.user.repository.UserRepository,
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private val firebaseAuth: com.google.firebase.auth.FirebaseAuth? = null
+    private val firebaseAuth: com.google.firebase.auth.FirebaseAuth? = null,
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private val attendanceRecordRepository: com.afora.backend.attendance.repository.AttendanceRecordRepository? = null
 ) {
 
     private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
@@ -40,14 +42,31 @@ class AdminAcademicService(
 
     @Transactional(readOnly = true)
     fun listTeachers(): List<TeacherSummaryResponse> {
+        val sectionsByTeacher = classSectionRepository.findAll()
+            .filter { it.isActive }
+            .groupBy { it.teacher?.id }
+        val slotsByTeacher = timetableSlotRepository.findAll()
+            .filter { it.isActive && it.classSection?.isActive == true }
+            .groupBy { it.classSection?.teacher?.id }
+
         return teacherRepository.findAll().map { t ->
+            val tid = t.id ?: 0L
+            val assigned = sectionsByTeacher[tid].orEmpty().map { it.name }
+            val weeklyHours = slotsByTeacher[tid].orEmpty().sumOf { slot ->
+                java.time.Duration.between(slot.startTime, slot.endTime).toMinutes() / 60.0
+            }
             TeacherSummaryResponse(
-                id = t.id ?: 0L,
+                id = tid,
                 employeeId = t.employeeId,
                 fullName = t.user.getFullName(),
                 email = t.user.email,
                 department = t.department,
-                designation = t.designation
+                designation = t.designation,
+                phone = t.phoneNumber,
+                officeLocation = t.officeLocation,
+                specialization = t.specialization,
+                assignedSections = assigned,
+                weeklyHours = Math.round(weeklyHours * 10.0) / 10.0
             )
         }
     }
@@ -74,10 +93,17 @@ class AdminAcademicService(
         }
         val profiles = faceProfileRepository.findAll().associateBy { it.studentId }
         val embeddingCounts = faceEmbeddingRepository.findAll().groupBy { it.studentId }.mapValues { it.value.size }
+        val enrollmentsByStudent = enrollmentRepository.findAll()
+            .filter { it.status == EnrollmentStatus.ACTIVE }
+            .groupBy { it.student?.id }
 
         return list.map { st ->
             val sid = st.id ?: 0L
             val profile = profiles[sid]
+            val attended = attendanceRecordRepository?.countAttended(sid, null) ?: 0L
+            val countable = attendanceRecordRepository?.countCountable(sid, null) ?: 0L
+            val pct = if (countable > 0) Math.round((attended.toDouble() / countable.toDouble()) * 1000.0) / 10.0 else 0.0
+            val enrolled = enrollmentsByStudent[sid].orEmpty().mapNotNull { it.classSection?.name }
             StudentSummaryResponse(
                 id = sid,
                 rollNumber = st.rollNumber,
@@ -93,7 +119,16 @@ class AdminAcademicService(
                     else -> "LEGACY"
                 },
                 faceModelId = profile?.modelId,
-                faceRegisteredAt = profile?.registeredAt?.toString()
+                faceRegisteredAt = profile?.registeredAt?.toString(),
+                email = st.user.email,
+                phone = st.phoneNumber,
+                semester = st.semester,
+                gender = st.gender,
+                totalSessions = countable,
+                attendedSessions = attended,
+                missedSessions = (countable - attended).coerceAtLeast(0L),
+                attendancePercentage = pct,
+                enrolledSections = enrolled
             )
         }
     }
@@ -221,9 +256,16 @@ class AdminAcademicService(
         val slots = if (classSectionId != null) {
             timetableSlotRepository.findByClassSectionIdAndIsActiveTrueOrderByDayOfWeekAscStartTimeAsc(classSectionId)
         } else {
-            timetableSlotRepository.findAll()
+            timetableSlotRepository.findAll().filter { it.isActive }
         }
         return slots.map { toTimetableSlotDetail(it) }
+    }
+
+    @Transactional
+    fun deleteTimetableSlot(slotId: Long): Boolean {
+        val slot = timetableSlotRepository.findById(slotId).orElse(null) ?: return false
+        timetableSlotRepository.save(slot.copy(isActive = false, updatedAt = LocalDateTime.now()))
+        return true
     }
 
     private fun toTimetableSlotDetail(slot: TimetableSlot): TimetableSlotDetailResponse {

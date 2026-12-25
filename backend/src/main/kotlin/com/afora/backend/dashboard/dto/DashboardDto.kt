@@ -45,7 +45,8 @@ data class TimetableSlotResponse(
 data class TeacherDashboardStatsResponse(
     val todaySchedule: List<LectureSessionResponse>,
     val pendingLeaveRequests: Int,
-    val pendingQueries: Int
+    val pendingQueries: Int,
+    val weeklyTimetable: List<TimetableSlotResponse> = emptyList()
 )
 
 /**

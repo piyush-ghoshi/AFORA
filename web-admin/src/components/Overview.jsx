@@ -33,8 +33,9 @@ export default function Overview({
   const totalSlots = timetableSlots.length;
   const totalExams = (examSchedules || []).length;
   const enrolledFaces = students.filter(s => s.hasFaceProfile).length;
-  const compliantCount = students.filter(s => (s.attendancePercentage || 85) >= 75).length;
-  const debarredCount = totalStudents - compliantCount;
+  const studentsWithRecords = students.filter(s => (s.totalSessions ?? 0) > 0);
+  const compliantCount = studentsWithRecords.filter(s => (s.attendancePercentage ?? 0) >= 75).length;
+  const debarredCount = studentsWithRecords.length - compliantCount;
   const facePct = Math.round((enrolledFaces / (totalStudents || 1)) * 100);
 
   return (

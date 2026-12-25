@@ -60,6 +60,7 @@ class DashboardServiceTest {
             leaveRequestRepository,
             semesterRepository
         )
+        every { timetableSlotRepository.findActiveForTeacher(any()) } returns emptyList()
 
         teacher = Teacher(
             id = teacherId,

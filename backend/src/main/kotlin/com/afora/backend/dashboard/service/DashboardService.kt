@@ -80,7 +80,10 @@ class DashboardService(
             pendingLeaveRequests = leaveRequestRepository.countPendingForTeacher(teacherId),
             // Attendance queries are not modelled yet; reported as zero rather
             // than fabricated. Wire up when the queries table lands.
-            pendingQueries = 0
+            pendingQueries = 0,
+            weeklyTimetable = timetableSlotRepository
+                .findActiveForTeacher(teacherId)
+                .map { it.toResponse() }
         )
     }
 

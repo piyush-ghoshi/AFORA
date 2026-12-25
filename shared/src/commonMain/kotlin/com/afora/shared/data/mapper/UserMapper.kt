@@ -103,5 +103,6 @@ fun StudentDashboardStatsApiResponse.toDomain(): StudentDashboardStats = Student
 fun TeacherDashboardStatsApiResponse.toDomain(): TeacherDashboardStats = TeacherDashboardStats(
     todaySchedule = this.todaySchedule.map { it.toDomain() },
     pendingLeaveRequests = this.pendingLeaveRequests,
-    pendingQueries = this.pendingQueries
+    pendingQueries = this.pendingQueries,
+    weeklyTimetable = this.weeklyTimetable.map { it.toDomain() }
 )

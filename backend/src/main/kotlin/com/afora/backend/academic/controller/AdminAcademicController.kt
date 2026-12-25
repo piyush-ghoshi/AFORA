@@ -96,6 +96,22 @@ class AdminAcademicController(
         return ResponseEntity.ok(adminAcademicService.listTimetableSlots(classSectionId))
     }
 
+    @Operation(
+        summary = "Delete (Deactivate) Timetable Slot",
+        description = "Deactivates a recurring weekly timetable slot"
+    )
+    @DeleteMapping("/timetable-slots/{slotId}")
+    fun deleteTimetableSlot(
+        @PathVariable slotId: Long
+    ): ResponseEntity<Map<String, Any>> {
+        val deleted = adminAcademicService.deleteTimetableSlot(slotId)
+        return if (deleted) {
+            ResponseEntity.ok(mapOf("success" to true, "slotId" to slotId))
+        } else {
+            ResponseEntity.notFound().build()
+        }
+    }
+
     // -- Batch Enrollment -----------------------------------------------------
 
     @Operation(

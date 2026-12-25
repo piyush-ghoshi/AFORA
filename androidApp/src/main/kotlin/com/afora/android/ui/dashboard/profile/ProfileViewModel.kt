@@ -49,101 +49,12 @@ class ProfileViewModel @Inject constructor(
                     
                     val prn = "PRN${user.batch ?: "2024"}${String.format("%04d", (user.studentId ?: user.id).coerceAtLeast(1))}"
                     
-                    val defaultExams = if (isStudent) {
-                        listOf(
-                            ExamScheduleUiItem(
-                                id = 1,
-                                subjectCode = "CS101",
-                                subjectName = "Data Structures & Algorithms",
-                                examDate = "Nov 16, 2026",
-                                timeSlot = "09:30 AM - 12:30 PM",
-                                roomBlock = "Exam Hall 1 (Block A)",
-                                maxMarks = 100,
-                                circularUrl = "https://afora.edu/circulars/autumn-2026.pdf"
-                            ),
-                            ExamScheduleUiItem(
-                                id = 2,
-                                subjectCode = "CS102",
-                                subjectName = "Design & Analysis of Algorithms",
-                                examDate = "Nov 19, 2026",
-                                timeSlot = "09:30 AM - 12:30 PM",
-                                roomBlock = "Exam Hall 2 (Block B)",
-                                maxMarks = 100
-                            ),
-                            ExamScheduleUiItem(
-                                id = 3,
-                                subjectCode = "CS103",
-                                subjectName = "Database Management Systems",
-                                examDate = "Nov 23, 2026",
-                                timeSlot = "02:00 PM - 05:00 PM",
-                                roomBlock = "Exam Hall 1 (Block A)",
-                                maxMarks = 100
-                            )
-                        )
-                    } else emptyList()
-
-                    val defaultTeacherTimetable = if (!isStudent) {
-                        listOf(
-                            TimetableSlot(
-                                id = 1,
-                                classSectionId = 1,
-                                subjectId = 1,
-                                subjectCode = "CS101",
-                                subjectName = "Data Structures",
-                                teacherId = user.teacherId ?: 1,
-                                teacherName = user.fullName,
-                                dayOfWeek = 1, // Mon
-                                startTime = "09:00",
-                                endTime = "10:30",
-                                roomNumber = "Room A-101"
-                            ),
-                            TimetableSlot(
-                                id = 2,
-                                classSectionId = 1,
-                                subjectId = 1,
-                                subjectCode = "CS101",
-                                subjectName = "Data Structures",
-                                teacherId = user.teacherId ?: 1,
-                                teacherName = user.fullName,
-                                dayOfWeek = 3, // Wed
-                                startTime = "09:00",
-                                endTime = "10:30",
-                                roomNumber = "Room A-101"
-                            ),
-                            TimetableSlot(
-                                id = 3,
-                                classSectionId = 2,
-                                subjectId = 2,
-                                subjectCode = "CS102",
-                                subjectName = "Algorithms",
-                                teacherId = user.teacherId ?: 1,
-                                teacherName = user.fullName,
-                                dayOfWeek = 2, // Tue
-                                startTime = "11:00",
-                                endTime = "12:30",
-                                roomNumber = "Room B-205"
-                            ),
-                            TimetableSlot(
-                                id = 4,
-                                classSectionId = 2,
-                                subjectId = 2,
-                                subjectCode = "CS102",
-                                subjectName = "Algorithms",
-                                teacherId = user.teacherId ?: 1,
-                                teacherName = user.fullName,
-                                dayOfWeek = 4, // Thu
-                                startTime = "11:00",
-                                endTime = "12:30",
-                                roomNumber = "Room B-205"
-                            )
-                        )
-                    } else emptyList()
-
                     var attendancePercentage = 0.0
                     var presentCount = 0
                     var totalCount = 0
                     var hasFaceProfile = false
                     var faceStatus = "NONE"
+                    var teacherTimetable: List<TimetableSlot> = emptyList()
 
                     if (isStudent && user.studentId != null && dashboardRepository != null) {
                         when (val dash = dashboardRepository.getStudentDashboard(user.studentId!!)) {
@@ -151,6 +62,15 @@ class ProfileViewModel @Inject constructor(
                                 attendancePercentage = dash.data.attendancePercentage
                                 presentCount = dash.data.presentCount
                                 totalCount = dash.data.totalCount
+                            }
+                            is Result.Error -> Unit
+                        }
+                    }
+
+                    if (!isStudent && user.teacherId != null && dashboardRepository != null) {
+                        when (val dash = dashboardRepository.getTeacherDashboard(user.teacherId!!)) {
+                            is Result.Success -> {
+                                teacherTimetable = dash.data.weeklyTimetable
                             }
                             is Result.Error -> Unit
                         }
@@ -178,8 +98,8 @@ class ProfileViewModel @Inject constructor(
                         hasFaceProfile = hasFaceProfile,
                         faceStatus = faceStatus,
                         faceDimensions = 192,
-                        examSchedules = defaultExams,
-                        weeklyTimetable = defaultTeacherTimetable
+                        examSchedules = emptyList(),
+                        weeklyTimetable = teacherTimetable
                     )
                 }
                 is Result.Error -> _uiState.value = ProfileUiState.Error(result.error.message)

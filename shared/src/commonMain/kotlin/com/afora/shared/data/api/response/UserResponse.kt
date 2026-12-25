@@ -152,5 +152,6 @@ data class LectureSessionApiResponse(
 data class TeacherDashboardStatsApiResponse(
     val todaySchedule: List<LectureSessionApiResponse>,
     val pendingLeaveRequests: Int,
-    val pendingQueries: Int
+    val pendingQueries: Int,
+    val weeklyTimetable: List<TimetableSlotApiResponse> = emptyList()
 )

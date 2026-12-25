@@ -247,63 +247,22 @@ export const api = {
   // Faculty & Teachers (Independent Master Entity)
   // -------------------------------------------------------------------------
   getTeachers: async () => {
-    try {
-      const serverList = await request('/admin/teachers');
-      const localExtra = getLocal(STORAGE_KEYS.TEACHERS_EXTRA, []);
-      
-      // Merge with custom or updated teacher records
-      const combined = (serverList || []).map(t => {
-        const extra = localExtra.find(e => e.id === t.id);
-        return {
-          ...t,
-          gender: extra?.gender || (t.fullName.toLowerCase().includes('grace') || t.fullName.toLowerCase().includes('ada') ? 'FEMALE' : 'MALE'),
-          avatar: extra?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(t.fullName)}`,
-          phone: extra?.phone || '+91 98765 43210',
-          cabin: extra?.cabin || 'Block C, Faculty Wing #204',
-          specialization: extra?.specialization || 'Distributed Systems & AI',
-          weeklyHours: extra?.weeklyHours || 14,
-          assignedSections: extra?.assignedSections || ['CS101 Sec A', 'CS102 Sec A']
-        };
-      });
+    const serverList = await request('/admin/teachers');
+    const localExtra = getLocal(STORAGE_KEYS.TEACHERS_EXTRA, []);
 
-      // Add locally created teachers
-      const newLocals = localExtra.filter(e => e.isCustom && !combined.some(c => c.id === e.id));
-      return [...combined, ...newLocals];
-    } catch (err) {
-      console.warn('Backend /admin/teachers unavailable, using local store:', err.message);
-      return getLocal(STORAGE_KEYS.TEACHERS_EXTRA, [
-        {
-          id: 1,
-          employeeId: 'EMP001',
-          fullName: 'Dr. Alan Turing',
-          email: 'turing@afora.edu',
-          department: 'Computer Science',
-          designation: 'Professor & Head',
-          gender: 'MALE',
-          avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=AlanTuring',
-          phone: '+91 98111 22334',
-          cabin: 'Room 302, Department Block',
-          specialization: 'Theoretical Computer Science',
-          weeklyHours: 16,
-          assignedSections: ['CS101 Sec A', 'CS102 Sec A']
-        },
-        {
-          id: 2,
-          employeeId: 'EMP002',
-          fullName: 'Dr. Grace Hopper',
-          email: 'hopper@afora.edu',
-          department: 'Computer Science',
-          designation: 'Associate Professor',
-          gender: 'FEMALE',
-          avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=GraceHopper',
-          phone: '+91 98222 33445',
-          cabin: 'Room 305, Department Block',
-          specialization: 'Compiler Design & Architecture',
-          weeklyHours: 14,
-          assignedSections: ['CS103 Sec A']
-        }
-      ]);
-    }
+    return (serverList || []).map(t => {
+      const extra = localExtra.find(e => e.id === t.id);
+      return {
+        ...t,
+        gender: extra?.gender || (t.fullName.toLowerCase().includes('ananya') || t.fullName.toLowerCase().includes('meera') || t.fullName.toLowerCase().includes('priya') || t.fullName.toLowerCase().includes('kavita') || t.fullName.toLowerCase().includes('sneha') || t.fullName.toLowerCase().includes('nandini') || t.fullName.toLowerCase().includes('ritu') || t.fullName.toLowerCase().includes('grace') ? 'FEMALE' : 'MALE'),
+        avatar: extra?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(t.fullName)}`,
+        phone: extra?.phone || t.phone || 'Not provided',
+        cabin: extra?.cabin || t.officeLocation || 'Unassigned',
+        specialization: extra?.specialization || t.specialization || t.department,
+        weeklyHours: t.weeklyHours ?? 0,
+        assignedSections: t.assignedSections || []
+      };
+    });
   },
 
   createTeacher: (data) => {
@@ -350,120 +309,40 @@ export const api = {
   // Students (Independent Master Entity & Detailed Profile)
   // -------------------------------------------------------------------------
   getStudents: async (batch, department) => {
-    try {
-      const params = new URLSearchParams();
-      if (batch) params.append('batch', batch);
-      if (department) params.append('department', department);
-      const query = params.toString() ? `?${params.toString()}` : '';
-      const serverList = await request(`/admin/students${query}`);
+    const params = new URLSearchParams();
+    if (batch) params.append('batch', batch);
+    if (department) params.append('department', department);
+    const query = params.toString() ? `?${params.toString()}` : '';
+    const serverList = await request(`/admin/students${query}`);
+    const localExtra = getLocal(STORAGE_KEYS.STUDENTS_EXTRA, []);
 
-      const localExtra = getLocal(STORAGE_KEYS.STUDENTS_EXTRA, []);
-      
-      const combined = (serverList || []).map(s => {
-        const extra = localExtra.find(e => e.id === s.id || e.rollNumber === s.rollNumber);
-        const gender = extra?.gender || (s.fullName.toLowerCase().includes('ada') || s.fullName.toLowerCase().includes('mary') ? 'FEMALE' : 'MALE');
-        const defaultAvatar = gender === 'FEMALE'
-          ? `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(s.fullName)}&gender=female`
-          : `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(s.fullName)}&gender=male`;
-        
-        return {
-          ...s,
-          prn: extra?.prn || `PRN2024${String(s.id).padStart(4, '0')}`,
-          semester: extra?.semester || 'Semester 5',
-          gender: gender,
-          avatar: extra?.avatar || defaultAvatar,
-          phone: extra?.phone || '+91 91234 56789',
-          email: extra?.email || `${s.rollNumber.toLowerCase()}@student.afora.edu`,
-          address: extra?.address || 'Campus Hostel Block B, Room 204',
-          attendancePercentage: extra?.attendancePercentage !== undefined ? extra.attendancePercentage : (82.5 + ((s.id % 5) * 2.5)),
-          totalSessions: extra?.totalSessions || 48,
-          attendedSessions: extra?.attendedSessions || 40,
-          missedSessions: extra?.missedSessions || 8,
-          enrolledSections: extra?.enrolledSections || ['CS101 Sec A', 'CS102 Sec A', 'CS103 Sec A'],
-          hasFaceProfile: extra?.hasFaceProfile !== undefined ? extra.hasFaceProfile : s.hasFaceProfile,
-          faceDimensions: extra?.faceDimensions || s.faceDimensions || 192,
-          embeddingCount: extra?.embeddingCount !== undefined ? extra.embeddingCount : (s.embeddingCount || (s.hasFaceProfile ? 5 : 0)),
-          faceRegisteredDate: extra?.faceRegisteredDate || (s.hasFaceProfile ? '2026-09-15' : null)
-        };
-      });
+    return (serverList || []).map(s => {
+      const extra = localExtra.find(e => e.id === s.id || e.rollNumber === s.rollNumber);
+      const gender = (extra?.gender || s.gender || 'MALE').toUpperCase();
+      const defaultAvatar = gender === 'FEMALE'
+        ? `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(s.fullName)}&gender=female`
+        : `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(s.fullName)}&gender=male`;
 
-      // Include custom created students
-      const newLocals = localExtra.filter(e => e.isCustom && !combined.some(c => c.id === e.id));
-      return [...combined, ...newLocals];
-    } catch (err) {
-      console.warn('Backend /admin/students unavailable, using local store:', err.message);
-      return getLocal(STORAGE_KEYS.STUDENTS_EXTRA, [
-        {
-          id: 1,
-          rollNumber: '2024CS001',
-          prn: 'PRN20240001',
-          fullName: 'Aarav Sharma',
-          department: 'Computer Science',
-          batch: '2024',
-          semester: 'Semester 5',
-          gender: 'MALE',
-          avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=AaravSharma&gender=male',
-          phone: '+91 98765 11111',
-          email: '2024cs001@student.afora.edu',
-          address: 'Hostel Block 1, Room 102',
-          hasFaceProfile: true,
-          faceDimensions: 192,
-          embeddingCount: 5,
-          faceRegisteredDate: '2026-09-12',
-          attendancePercentage: 87.5,
-          totalSessions: 48,
-          attendedSessions: 42,
-          missedSessions: 6,
-          enrolledSections: ['CS101 Sec A', 'CS102 Sec A']
-        },
-        {
-          id: 2,
-          rollNumber: '2024CS002',
-          prn: 'PRN20240002',
-          fullName: 'Ananya Verma',
-          department: 'Computer Science',
-          batch: '2024',
-          semester: 'Semester 5',
-          gender: 'FEMALE',
-          avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=AnanyaVerma&gender=female',
-          phone: '+91 98765 22222',
-          email: '2024cs002@student.afora.edu',
-          address: 'Hostel Block 2, Room 305',
-          hasFaceProfile: true,
-          faceDimensions: 192,
-          embeddingCount: 5,
-          faceRegisteredDate: '2026-09-14',
-          attendancePercentage: 91.6,
-          totalSessions: 48,
-          attendedSessions: 44,
-          missedSessions: 4,
-          enrolledSections: ['CS101 Sec A', 'CS103 Sec A']
-        },
-        {
-          id: 3,
-          rollNumber: '2024CS003',
-          prn: 'PRN20240003',
-          fullName: 'Rohan Gupta',
-          department: 'Computer Science',
-          batch: '2024',
-          semester: 'Semester 5',
-          gender: 'MALE',
-          avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=RohanGupta&gender=male',
-          phone: '+91 98765 33333',
-          email: '2024cs003@student.afora.edu',
-          address: 'Day Scholar, Sector 14',
-          hasFaceProfile: false,
-          faceDimensions: null,
-          embeddingCount: 0,
-          faceRegisteredDate: null,
-          attendancePercentage: 68.4,
-          totalSessions: 48,
-          attendedSessions: 33,
-          missedSessions: 15,
-          enrolledSections: ['CS101 Sec A']
-        }
-      ]);
-    }
+      return {
+        ...s,
+        prn: extra?.prn || `PRN${s.batch || '2026'}${String(s.id).padStart(4, '0')}`,
+        semester: s.semester ? `Semester ${s.semester}` : (extra?.semester || 'Unassigned'),
+        gender,
+        avatar: extra?.avatar || defaultAvatar,
+        phone: s.phone || extra?.phone || 'Not provided',
+        email: s.email || extra?.email || `${s.rollNumber.toLowerCase()}@afora.edu`,
+        address: extra?.address || 'Campus Resident',
+        attendancePercentage: s.attendancePercentage ?? 0,
+        totalSessions: s.totalSessions ?? 0,
+        attendedSessions: s.attendedSessions ?? 0,
+        missedSessions: s.missedSessions ?? 0,
+        enrolledSections: s.enrolledSections || [],
+        hasFaceProfile: Boolean(s.hasFaceProfile),
+        faceDimensions: s.faceDimensions || 192,
+        embeddingCount: s.embeddingCount ?? 0,
+        faceRegisteredDate: s.faceRegisteredAt || null
+      };
+    });
   },
 
   createStudent: (data) => {
@@ -557,7 +436,10 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
-  deleteTimetableSlot: (id) => Promise.resolve(true),
+  deleteTimetableSlot: (id) =>
+    request(`/admin/timetable-slots/${id}`, {
+      method: 'DELETE',
+    }),
 
   // Batch Enrollment
   batchEnroll: (classSectionId, rollNumbers) =>
