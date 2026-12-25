@@ -23,14 +23,26 @@ spring:
 server:
   # Render sets $PORT dynamically; default to 8080 for local Docker runs
   port: ${PORT:8080}
+  compression:
+    enabled: true
+    mime-types: application/json
+    min-response-size: 1024
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
 
 logging:
   level:
     root: WARN
     com.afora.backend: INFO
+    org.hibernate.SQL: WARN
+    org.hibernate.type.descriptor.sql.BasicBinder: WARN
 
 cors:
-  allowed-origins: ${CORS_ORIGINS:https://your-app.onrender.com}
+  allowed-origins: ${CORS_ORIGINS:}
   allowed-methods: GET,POST,PUT,PATCH,DELETE,OPTIONS
   allowed-headers: "*"
   allow-credentials: true

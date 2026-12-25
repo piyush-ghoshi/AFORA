@@ -1,12 +1,15 @@
 package com.afora.android.ui.auth.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.afora.android.ui.theme.CardBorder
 
 /**
  * Reusable Google Sign-In button composable.
@@ -24,7 +27,8 @@ fun GoogleSignInButton(
             .fillMaxWidth()
             .height(56.dp),
         enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
+        shape = RoundedCornerShape(4.dp),
+        border = BorderStroke(1.dp, CardBorder),
         colors = ButtonDefaults.outlinedButtonColors(
             contentColor = MaterialTheme.colorScheme.onSurface
         )

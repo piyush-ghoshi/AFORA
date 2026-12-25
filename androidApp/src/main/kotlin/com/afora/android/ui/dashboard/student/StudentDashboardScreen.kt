@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
@@ -140,7 +141,7 @@ private fun DashboardContent(
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 StatTile(
                     label = "PRESENT",
@@ -261,17 +262,18 @@ private fun AttendanceCard(data: StudentDashboardData, onClick: () -> Unit = {})
                     Text(
                         text = if (hasData) "${"%.1f".format(data.attendancePercentage)}%" else "--",
                         style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace
                     )
-                    Text(
+                    Spacer(Modifier.height(4.dp))
+                    StatusChip(
                         text = when {
-                            !hasData -> "No data yet"
+                            !hasData -> "No data"
                             good -> "Good Standing"
                             else -> "Below Minimum"
                         },
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (hasData) ringColor else MaterialTheme.colorScheme.onSurfaceVariant
+                        containerColor = if (good) StatusPresentContainer else StatusAbsentContainer,
+                        contentColor = if (good) StatusPresent else StatusAbsent
                     )
                 }
             }
@@ -333,7 +335,7 @@ private fun StatTile(
         Modifier
     }
     AforaCard(modifier = modifier.then(semanticsModifier), onClick = onClick) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -342,15 +344,17 @@ private fun StatTile(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Box(
                     modifier = Modifier
-                        .size(8.dp)
+                        .size(6.dp)
                         .background(dotColor, CircleShape)
                 )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -358,14 +362,17 @@ private fun StatTile(
             ) {
                 Text(
                     text = value,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (showArrow) {
                     Icon(
                         imageVector = Icons.Filled.ArrowForward,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(16.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -388,8 +395,9 @@ private fun ClassCard(slot: TimetableSlot) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.surfaceVariant
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
             ) {
                 Text(
                     text = days.getOrElse(slot.dayOfWeek) { "?" },
@@ -409,7 +417,7 @@ private fun ClassCard(slot: TimetableSlot) {
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${slot.startTime} - ${slot.endTime} \u2022 ${slot.teacherName}",
+                    text = "${slot.startTime.take(5)} - ${slot.endTime.take(5)} \u2022 ${slot.teacherName}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -419,8 +427,9 @@ private fun ClassCard(slot: TimetableSlot) {
             slot.roomNumber?.let { room ->
                 Spacer(Modifier.width(8.dp))
                 Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceVariant
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, CardBorder)
                 ) {
                     Text(
                         text = room,

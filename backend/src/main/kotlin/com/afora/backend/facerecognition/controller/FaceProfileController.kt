@@ -7,6 +7,7 @@ import com.afora.backend.facerecognition.dto.EnrolledEmbeddingSetResponseDto
 import com.afora.backend.facerecognition.dto.FaceConsentResponseDto
 import com.afora.backend.facerecognition.dto.FaceProfileDeletionResponseDto
 import com.afora.backend.facerecognition.dto.FaceProfileResponseDto
+import com.afora.backend.facerecognition.dto.FaceProfileStatusDto
 import com.afora.backend.facerecognition.dto.RegisterFaceProfileRequestDto
 import com.afora.backend.facerecognition.entity.PurgeReason
 import com.afora.backend.facerecognition.security.FaceProfileAccessGuard
@@ -58,6 +59,19 @@ class FaceProfileController(
         val caller = accessGuard.requireCaller(firebaseUid)
         val studentId = requireStudentCaller(caller)
         return ResponseEntity.ok(ApiResponse.success(faceProfileService.recordConsent(studentId)))
+    }
+
+    /**
+     * GET /face-profiles/me. Returns the authenticated student's profile status
+     * (`NONE`, `ACTIVE`, or `LEGACY`). Never returns any embedding vector.
+     */
+    @GetMapping("/me")
+    fun myProfileStatus(
+        @AuthenticationPrincipal firebaseUid: String?
+    ): ResponseEntity<ApiResponse<FaceProfileStatusDto>> {
+        val caller = accessGuard.requireCaller(firebaseUid)
+        val studentId = requireStudentCaller(caller)
+        return ResponseEntity.ok(ApiResponse.success(faceProfileService.getProfileStatus(studentId)))
     }
 
     /**

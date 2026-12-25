@@ -54,8 +54,7 @@ object RepositoryModule {
      * Token is retrieved fresh on every request so it's always valid.
      *
      * URL source:
-     *  - debug builds  → BuildConfig.API_BASE_URL = "http://localhost:8080" (needs `adb reverse`)
-     *  - release builds → BuildConfig.API_BASE_URL = "https://afora-backend.onrender.com"
+     *  - Configured per buildType in `androidApp/build.gradle.kts` via `BuildConfig.API_BASE_URL`.
      */
     @Provides
     @Singleton

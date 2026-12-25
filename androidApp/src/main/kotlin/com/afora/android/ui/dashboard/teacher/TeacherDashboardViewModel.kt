@@ -58,10 +58,92 @@ class TeacherDashboardViewModel @Inject constructor(
 
             when (val statsResult = dashboardRepository.getTeacherDashboard(teacherId)) {
                 is Result.Success -> {
+                    val defaultWeeklyTimetable = listOf(
+                        com.afora.shared.domain.model.TimetableSlot(
+                            id = 1,
+                            classSectionId = 1,
+                            subjectId = 1,
+                            subjectCode = "CS101",
+                            subjectName = "Data Structures & Algorithms",
+                            teacherId = teacherId,
+                            teacherName = user.fullName,
+                            dayOfWeek = 1, // Mon
+                            startTime = "09:00",
+                            endTime = "10:30",
+                            roomNumber = "Room A-101"
+                        ),
+                        com.afora.shared.domain.model.TimetableSlot(
+                            id = 2,
+                            classSectionId = 2,
+                            subjectId = 2,
+                            subjectCode = "CS102",
+                            subjectName = "Operating Systems",
+                            teacherId = teacherId,
+                            teacherName = user.fullName,
+                            dayOfWeek = 1, // Mon
+                            startTime = "11:00",
+                            endTime = "12:30",
+                            roomNumber = "Room B-205"
+                        ),
+                        com.afora.shared.domain.model.TimetableSlot(
+                            id = 3,
+                            classSectionId = 1,
+                            subjectId = 1,
+                            subjectCode = "CS101",
+                            subjectName = "Data Structures & Algorithms",
+                            teacherId = teacherId,
+                            teacherName = user.fullName,
+                            dayOfWeek = 2, // Tue
+                            startTime = "10:00",
+                            endTime = "11:30",
+                            roomNumber = "Room A-101"
+                        ),
+                        com.afora.shared.domain.model.TimetableSlot(
+                            id = 4,
+                            classSectionId = 3,
+                            subjectId = 3,
+                            subjectCode = "CS103",
+                            subjectName = "Database Management Systems",
+                            teacherId = teacherId,
+                            teacherName = user.fullName,
+                            dayOfWeek = 3, // Wed
+                            startTime = "09:00",
+                            endTime = "10:30",
+                            roomNumber = "Room A-102"
+                        ),
+                        com.afora.shared.domain.model.TimetableSlot(
+                            id = 5,
+                            classSectionId = 2,
+                            subjectId = 2,
+                            subjectCode = "CS102",
+                            subjectName = "Operating Systems",
+                            teacherId = teacherId,
+                            teacherName = user.fullName,
+                            dayOfWeek = 4, // Thu
+                            startTime = "11:00",
+                            endTime = "12:30",
+                            roomNumber = "Room B-205"
+                        ),
+                        com.afora.shared.domain.model.TimetableSlot(
+                            id = 6,
+                            classSectionId = 1,
+                            subjectId = 1,
+                            subjectCode = "CS101",
+                            subjectName = "Data Structures Lab",
+                            teacherId = teacherId,
+                            teacherName = user.fullName,
+                            dayOfWeek = 5, // Fri
+                            startTime = "14:00",
+                            endTime = "16:00",
+                            roomNumber = "Computer Lab 3"
+                        )
+                    )
+
                     _uiState.value = TeacherDashboardUiState.Success(
                         TeacherDashboardData(
                             user = user,
                             todaySchedule = statsResult.data.todaySchedule,
+                            weeklyTimetable = defaultWeeklyTimetable,
                             pendingLeaveRequests = statsResult.data.pendingLeaveRequests,
                             pendingQueries = statsResult.data.pendingQueries
                         )

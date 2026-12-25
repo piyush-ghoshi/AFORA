@@ -2,6 +2,7 @@ package com.afora.android.ui.attendance.camera
 
 import android.graphics.RectF
 import com.afora.shared.data.api.AttendanceConfirmationResponse
+import com.afora.shared.face.MatchingPolicy
 import com.afora.shared.data.api.RosterEntry
 import com.afora.shared.data.api.RosterResponse
 import com.afora.shared.domain.model.AttendanceStatus
@@ -76,6 +77,8 @@ sealed interface CameraAttendanceUiState {
         val sessionId: Long,
         val roster: RosterResponse,
         val enrolledStudents: List<RosterEntry>,
+        val enrolledEmbeddings: List<EnrolledEmbedding> = emptyList(),
+        val matchingPolicy: MatchingPolicy? = null,
         val candidates: Map<Long, DetectedFaceCandidate> = emptyMap(),
         /** R8.1: unresolved MEDIUM-band Face_Match_Candidate values, keyed by studentId. */
         val reviewQueue: Map<Long, FaceMatchCandidate> = emptyMap(),

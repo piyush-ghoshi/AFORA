@@ -79,7 +79,10 @@ data class EnrolledEmbeddingSetResponse(
     val entries: List<EnrolledEmbeddingEntry> = emptyList(),
     val highConfidenceThreshold: Double,
     val mediumConfidenceThreshold: Double,
-    val unmatchedFloorThreshold: Double
+    val unmatchedFloorThreshold: Double,
+    val modelId: String? = null,
+    val ambiguityMargin: Double? = null,
+    val minConsistentFrames: Int? = null
 )
 
 /**

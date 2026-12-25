@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.afora.android.ui.components.AforaCard
+import com.afora.android.ui.components.AforaSubScreenTopBar
 import com.afora.android.ui.components.AttendanceMath
 import com.afora.android.ui.components.ErrorBox
 import com.afora.android.ui.components.InfoBanner
@@ -86,13 +87,9 @@ fun StudentAttendanceScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
-                title = { Text("My Attendance", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
+            AforaSubScreenTopBar(
+                title = "My Attendance",
+                onBack = onBack
             )
         }
     ) { padding ->
@@ -432,16 +429,16 @@ private fun statusColors(status: AttendanceStatus): Pair<Color, Color> = when (s
 @Composable
 private fun MiniChip(text: String, container: Color, content: Color) {
     Surface(
-        shape = RoundedCornerShape(percent = 50),
+        shape = RoundedCornerShape(4.dp),
         color = container,
-        border = BorderStroke(0.5.dp, content.copy(alpha = 0.3f))
+        border = BorderStroke(1.dp, content.copy(alpha = 0.35f))
     ) {
         Text(
-            text = text,
+            text = text.uppercase(),
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
             style = MaterialTheme.typography.labelSmall,
             color = content,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.Bold
         )
     }
 }

@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
  plugins {
     id("com.android.application")
     kotlin("android")
@@ -57,6 +59,10 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+    
+    androidResources {
+        noCompress += "tflite"
     }
     
     composeOptions {
@@ -145,6 +151,9 @@ dependencies {
     // Google ML Kit Face Detection
     implementation("com.google.mlkit:face-detection:16.1.6")
     
+    // TensorFlow Lite for on-device MobileFaceNet face embeddings
+    implementation("org.tensorflow:tensorflow-lite:2.14.0")
+    
     // Testing
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3")
@@ -160,4 +169,36 @@ dependencies {
 
 kapt {
     correctErrorTypes = true
+}
+
+// Build-time integrity check for the bundled MobileFaceNet model (Task 13.1).
+val verifyFaceModel by tasks.registering {
+    val modelFile = file("src/main/assets/mobilefacenet.tflite")
+    val expectedSha256 = "BE4BC7CFC53F7BC336D0F28B1AB92535F618C913A422B683210750F6B5354854"
+    inputs.file(modelFile)
+    doLast {
+        if (!modelFile.exists()) {
+            throw GradleException("Missing face model asset: ${modelFile.path}")
+        }
+        val digest = MessageDigest.getInstance("SHA-256")
+        modelFile.inputStream().use { input ->
+            val buf = ByteArray(8192)
+            while (true) {
+                val read = input.read(buf)
+                if (read <= 0) break
+                digest.update(buf, 0, read)
+            }
+        }
+        val actual = digest.digest().joinToString("") { "%02X".format(it) }
+        if (actual != expectedSha256) {
+            throw GradleException(
+                "Face model SHA-256 mismatch! Expected $expectedSha256, got $actual"
+            )
+        }
+        logger.lifecycle("Verified face model SHA-256: $actual")
+    }
+}
+
+tasks.matching { it.name.startsWith("assemble") || it.name.startsWith("bundle") }.configureEach {
+    dependsOn(verifyFaceModel)
 }

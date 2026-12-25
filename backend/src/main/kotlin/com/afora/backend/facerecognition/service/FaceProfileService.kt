@@ -3,11 +3,15 @@ package com.afora.backend.facerecognition.service
 import com.afora.backend.academic.repository.EnrollmentRepository
 import com.afora.backend.common.exception.BadRequestException
 import com.afora.backend.common.exception.ForbiddenException
+import com.afora.backend.facerecognition.config.EmbeddingText
+import com.afora.backend.facerecognition.config.FaceDistributionProperties
+import com.afora.backend.facerecognition.config.FaceMatchingPolicy
 import com.afora.backend.facerecognition.dto.EnrolledEmbeddingEntryDto
 import com.afora.backend.facerecognition.dto.EnrolledEmbeddingSetResponseDto
 import com.afora.backend.facerecognition.dto.FaceConsentResponseDto
 import com.afora.backend.facerecognition.dto.FaceProfileDeletionResponseDto
 import com.afora.backend.facerecognition.dto.FaceProfileResponseDto
+import com.afora.backend.facerecognition.dto.FaceProfileStatusDto
 import com.afora.backend.facerecognition.entity.FaceConsent
 import com.afora.backend.facerecognition.entity.FaceEmbedding
 import com.afora.backend.facerecognition.entity.FaceProfile
@@ -17,6 +21,7 @@ import com.afora.backend.facerecognition.repository.FaceConsentRepository
 import com.afora.backend.facerecognition.repository.FaceEmbeddingRepository
 import com.afora.backend.facerecognition.repository.FaceProfileDeletionRepository
 import com.afora.backend.facerecognition.repository.FaceProfileRepository
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
@@ -38,8 +43,38 @@ class FaceProfileService(
     private val faceEmbeddingRepository: FaceEmbeddingRepository,
     private val faceProfileDeletionRepository: FaceProfileDeletionRepository,
     private val enrollmentRepository: EnrollmentRepository,
-    private val clock: Clock
+    private val clock: Clock,
+    private val matchingPolicy: FaceMatchingPolicy = FaceMatchingPolicy(),
+    private val distributionProperties: FaceDistributionProperties = FaceDistributionProperties()
 ) {
+
+    private val logger = LoggerFactory.getLogger(FaceProfileService::class.java)
+
+    /**
+     * Returns the student's profile status (`NONE`, `ACTIVE`, or `LEGACY`), consent flag,
+     * stored embedding count, registration timestamp, and model ID. Never returns vectors.
+     */
+    @Transactional(readOnly = true)
+    fun getProfileStatus(studentId: Long): FaceProfileStatusDto {
+        val consent = faceConsentRepository.existsById(studentId)
+        val profile = faceProfileRepository.findById(studentId).orElse(null)
+            ?: return FaceProfileStatusDto(
+                status = "NONE",
+                consent = consent,
+                embeddingCount = 0,
+                registeredAt = null,
+                modelId = null
+            )
+        val count = faceEmbeddingRepository.findByStudentIdIn(listOf(studentId)).size
+        val status = if (profile.modelId == matchingPolicy.modelId) "ACTIVE" else "LEGACY"
+        return FaceProfileStatusDto(
+            status = status,
+            consent = consent,
+            embeddingCount = count,
+            registeredAt = profile.registeredAt,
+            modelId = profile.modelId
+        )
+    }
 
     /**
      * R1.3: upserts `face_consents` for [studentId] with the current timestamp from
@@ -114,6 +149,7 @@ class FaceProfileService(
             FaceProfile(
                 studentId = studentId,
                 dimensions = dimensions,
+                modelId = matchingPolicy.modelId,
                 registeredAt = registeredAt,
                 updatedAt = createdAt
             )
@@ -170,6 +206,20 @@ class FaceProfileService(
      */
     @Transactional(readOnly = true)
     fun enrolledEmbeddingSet(classSectionId: Long): EnrolledEmbeddingSetResponseDto {
+        if (!distributionProperties.enabled) {
+            logger.info("Face embedding distribution disabled (classSectionId={}, students=0)", classSectionId)
+            return EnrolledEmbeddingSetResponseDto(
+                classSectionId = classSectionId,
+                entries = emptyList(),
+                highConfidenceThreshold = matchingPolicy.highConfidence,
+                mediumConfidenceThreshold = matchingPolicy.mediumConfidence,
+                unmatchedFloorThreshold = matchingPolicy.unmatchedFloor,
+                modelId = matchingPolicy.modelId,
+                ambiguityMargin = matchingPolicy.ambiguityMargin,
+                minConsistentFrames = matchingPolicy.minConsistentFrames
+            )
+        }
+
         val activeEnrollments = enrollmentRepository.findActiveRosterByClassSectionId(classSectionId)
         val activeStudentIds = activeEnrollments.mapNotNull { it.student?.id }
 
@@ -189,16 +239,24 @@ class FaceProfileService(
                 studentId = studentId,
                 rollNumber = student.rollNumber,
                 fullName = student.user.getFullName(),
-                embeddings = embeddingRows.map { row -> parseEmbeddingVector(row.embeddingVector) }
+                embeddings = embeddingRows.map { row -> EmbeddingText.fromText(row.embeddingVector) }
             )
         }
+
+        logger.info(
+            "Distributed enrolled embeddings: classSectionId={}, modelId={}, studentCount={}",
+            classSectionId, matchingPolicy.modelId, entries.size
+        )
 
         return EnrolledEmbeddingSetResponseDto(
             classSectionId = classSectionId,
             entries = entries,
-            highConfidenceThreshold = FaceMatchingThresholds.HIGH_CONFIDENCE,
-            mediumConfidenceThreshold = FaceMatchingThresholds.MEDIUM_CONFIDENCE,
-            unmatchedFloorThreshold = FaceMatchingThresholds.UNMATCHED_FLOOR
+            highConfidenceThreshold = matchingPolicy.highConfidence,
+            mediumConfidenceThreshold = matchingPolicy.mediumConfidence,
+            unmatchedFloorThreshold = matchingPolicy.unmatchedFloor,
+            modelId = matchingPolicy.modelId,
+            ambiguityMargin = matchingPolicy.ambiguityMargin,
+            minConsistentFrames = matchingPolicy.minConsistentFrames
         )
     }
 

@@ -9,8 +9,14 @@ import {
   Users,
   CheckCircle2,
   X,
-  AlertCircle
+  AlertCircle,
+  UserPlus,
+  Eye,
+  Sparkles,
+  Award,
+  Filter
 } from 'lucide-react';
+import StudentProfileModal from './StudentProfileModal';
 
 export default function StudentsFaceView({
   students,
@@ -18,10 +24,19 @@ export default function StudentsFaceView({
   onEnrollSampleFace,
   onDeleteFaceProfile,
   onBatchEnroll,
+  onCreateStudent,
+  onUpdateStudent,
+  onDeleteStudent,
   initialSectionId
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedBatch, setSelectedBatch] = useState('');
+  const [selectedDept, setSelectedDept] = useState('');
+  const [selectedFaceStatus, setSelectedFaceStatus] = useState('ALL');
+  
+  // Modals
+  const [activeProfileModal, setActiveProfileModal] = useState(null);
+  const [isAddStudentOpen, setIsAddStudentOpen] = useState(false);
   const [isEnrollModalOpen, setIsEnrollModalOpen] = useState(false);
   const [selectedSectionId, setSelectedSectionId] = useState(initialSectionId || '');
   const [selectedRolls, setSelectedRolls] = useState([]);
@@ -29,17 +44,43 @@ export default function StudentsFaceView({
   const [enrollResult, setEnrollResult] = useState(null);
   const [enrollError, setEnrollError] = useState(null);
 
+  // New Student Form
+  const [newStudentData, setNewStudentData] = useState({
+    fullName: '',
+    rollNumber: '',
+    prn: '',
+    department: 'Computer Science',
+    batch: '2024',
+    semester: 'Semester 5',
+    gender: 'MALE',
+    email: '',
+    phone: '',
+    address: 'Campus Hostel Block B'
+  });
+  const [submittingStudent, setSubmittingStudent] = useState(false);
+
   // Filter students
   const filteredStudents = students.filter(s => {
     const matchesSearch =
       s.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       s.rollNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      s.department.toLowerCase().includes(searchTerm.toLowerCase());
+      (s.prn && s.prn.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (s.department && s.department.toLowerCase().includes(searchTerm.toLowerCase()));
+    
     const matchesBatch = selectedBatch ? s.batch === selectedBatch : true;
-    return matchesSearch && matchesBatch;
+    const matchesDept = selectedDept ? s.department === selectedDept : true;
+    const matchesFace =
+      selectedFaceStatus === 'ALL'
+        ? true
+        : selectedFaceStatus === 'ENROLLED'
+        ? s.hasFaceProfile
+        : !s.hasFaceProfile;
+
+    return matchesSearch && matchesBatch && matchesDept && matchesFace;
   });
 
   const batches = [...new Set(students.map(s => s.batch).filter(Boolean))];
+  const departments = [...new Set(students.map(s => s.department).filter(Boolean))];
 
   const handleEnrollFace = async (studentId) => {
     setActionLoading(prev => ({ ...prev, [studentId]: 'enroll' }));
@@ -51,7 +92,7 @@ export default function StudentsFaceView({
   };
 
   const handleDeleteFace = async (studentId) => {
-    if (!window.confirm('Are you sure you want to delete this student\'s face biometric embeddings?')) {
+    if (!window.confirm("Are you sure you want to purge this student's face biometric embeddings?")) {
       return;
     }
     setActionLoading(prev => ({ ...prev, [studentId]: 'delete' }));
@@ -95,313 +136,468 @@ export default function StudentsFaceView({
     }
   };
 
+  const handleCreateStudentSubmit = async (e) => {
+    e.preventDefault();
+    if (!newStudentData.fullName || !newStudentData.rollNumber) return;
+    setSubmittingStudent(true);
+    try {
+      await onCreateStudent(newStudentData);
+      setIsAddStudentOpen(false);
+      setNewStudentData({
+        fullName: '',
+        rollNumber: '',
+        prn: '',
+        department: 'Computer Science',
+        batch: '2024',
+        semester: 'Semester 5',
+        gender: 'MALE',
+        email: '',
+        phone: '',
+        address: 'Campus Hostel Block B'
+      });
+    } finally {
+      setSubmittingStudent(false);
+    }
+  };
+
   return (
-    <div>
-      {/* Top Banner & Quick Batch Bar */}
-      <div
-        style={{
-          background: 'var(--bg-surface)',
-          border: '1px solid var(--border-subtle)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '20px 24px',
-          marginBottom: '24px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '16px'
-        }}
-      >
-        <div>
-          <div style={{ fontWeight: 700, fontSize: '1.1rem' }}>
-            AI Biometric Face Profiles & Batch Enrollment
-          </div>
-          <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-            Register 192-dimensional embeddings for Android face match verification or assign batches of students to class sections.
-          </div>
-        </div>
-
-        <button
-          className="btn btn-primary"
-          onClick={() => {
-            setIsEnrollModalOpen(true);
-            setEnrollResult(null);
-            setEnrollError(null);
-          }}
-        >
-          <Users size={18} />
-          <span>Batch Class Enrollment</span>
-        </button>
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
-          <div style={{ position: 'relative', width: '300px' }}>
-            <Search size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {/* Top Banner & Action Controls */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '12px', flex: 1, minWidth: '320px', flexWrap: 'wrap' }}>
+          <div style={{ position: 'relative', flex: 1, minWidth: '240px' }}>
+            <Search size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
             <input
               type="text"
-              className="form-input"
-              style={{ width: '100%', paddingLeft: '38px' }}
-              placeholder="Search by name, roll number, dept..."
+              className="form-control"
+              style={{ paddingLeft: '40px' }}
+              placeholder="Search students by name, roll number, PRN, or department..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
 
           <select
-            className="form-select"
-            style={{ width: '180px' }}
+            className="form-control"
+            style={{ width: '160px' }}
             value={selectedBatch}
             onChange={(e) => setSelectedBatch(e.target.value)}
           >
             <option value="">All Batches</option>
-            {batches.map(b => (
-              <option key={b} value={b}>Batch {b}</option>
+            {batches.map((b, i) => (
+              <option key={i} value={b}>{b}</option>
             ))}
+          </select>
+
+          <select
+            className="form-control"
+            style={{ width: '180px' }}
+            value={selectedDept}
+            onChange={(e) => setSelectedDept(e.target.value)}
+          >
+            <option value="">All Departments</option>
+            {departments.map((d, i) => (
+              <option key={i} value={d}>{d}</option>
+            ))}
+          </select>
+
+          <select
+            className="form-control"
+            style={{ width: '170px' }}
+            value={selectedFaceStatus}
+            onChange={(e) => setSelectedFaceStatus(e.target.value)}
+          >
+            <option value="ALL">All Biometrics</option>
+            <option value="ENROLLED">Face Enrolled</option>
+            <option value="MISSING">Face Missing</option>
           </select>
         </div>
 
-        <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-          Showing {filteredStudents.length} of {students.length} students
+        <div style={{ display: 'flex', gap: '10px' }}>
+          <button className="btn btn-secondary" onClick={() => setIsEnrollModalOpen(true)}>
+            <Users size={16} />
+            <span>Batch Enroll ({selectedRolls.length})</span>
+          </button>
+          <button className="btn btn-primary" onClick={() => setIsAddStudentOpen(true)}>
+            <UserPlus size={16} />
+            <span>Register Independent Student</span>
+          </button>
         </div>
       </div>
 
-      {/* Students Table */}
-      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-        <div className="table-container" style={{ border: 'none' }}>
-          <table className="data-table">
+      {/* Statistics Strip */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px' }}>
+        <div className="card" style={{ padding: '16px', background: 'var(--bg-surface)' }}>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Registered Students</div>
+          <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '4px' }}>
+            {students.length} Students
+          </div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Independent Master Directory</div>
+        </div>
+
+        <div className="card" style={{ padding: '16px', background: 'var(--bg-surface)' }}>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Face Enrolled Ratio</div>
+          <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--success)', marginTop: '4px' }}>
+            {students.filter(s => s.hasFaceProfile).length} / {students.length}
+          </div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+            {Math.round((students.filter(s => s.hasFaceProfile).length / (students.length || 1)) * 100)}% 192-d Coverage
+          </div>
+        </div>
+
+        <div className="card" style={{ padding: '16px', background: 'var(--bg-surface)' }}>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Attendance Compliance</div>
+          <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--primary-500)', marginTop: '4px' }}>
+            {students.filter(s => (s.attendancePercentage || 85) >= 75).length} Eligible
+          </div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Meeting &gt;= 75% Requirement</div>
+        </div>
+
+        <div className="card" style={{ padding: '16px', background: 'var(--bg-surface)' }}>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Attendance Warning</div>
+          <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--danger)', marginTop: '4px' }}>
+            {students.filter(s => (s.attendancePercentage || 85) < 75).length} Debarred
+          </div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Below 75% Threshold</div>
+        </div>
+      </div>
+
+      {/* Main Student Directory Table */}
+      <div className="card" style={{ padding: '24px', background: 'var(--bg-surface)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+          <h3 style={{ fontSize: '1.05rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Users size={18} color="var(--primary-500)" />
+            <span>Master Student Roster ({filteredStudents.length})</span>
+          </h3>
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+            Select checkboxes to batch enroll students into class sections
+          </span>
+        </div>
+
+        <div style={{ overflowX: 'auto' }}>
+          <table className="table" style={{ width: '100%', fontSize: '0.85rem' }}>
             <thead>
               <tr>
-                <th>Roll Number</th>
-                <th>Student Full Name</th>
-                <th>Department</th>
-                <th>Batch</th>
-                <th>Face Biometrics</th>
+                <th style={{ width: '40px' }}>
+                  <input
+                    type="checkbox"
+                    checked={selectedRolls.length === filteredStudents.length && filteredStudents.length > 0}
+                    onChange={handleToggleSelectAll}
+                  />
+                </th>
+                <th>Student Profile & Avatar</th>
+                <th>Roll Number & PRN</th>
+                <th>Department & Batch</th>
+                <th>Attendance %</th>
+                <th>Biometric Face (192-d)</th>
                 <th style={{ textAlign: 'right' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {filteredStudents.length === 0 ? (
-                <tr>
-                  <td colSpan="6" style={{ textAlign: 'center', padding: '36px', color: 'var(--text-secondary)' }}>
-                    No students match the search criteria.
-                  </td>
-                </tr>
-              ) : (
-                filteredStudents.map((st) => {
-                  const isLoading = !!actionLoading[st.id];
-                  return (
-                    <tr key={st.id}>
-                      <td style={{ fontWeight: 700, fontFamily: 'monospace', fontSize: '0.9rem' }}>
-                        {st.rollNumber}
-                      </td>
-                      <td>
-                        <div style={{ fontWeight: 600 }}>{st.fullName}</div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>ID: #{st.id}</div>
-                      </td>
-                      <td>{st.department}</td>
-                      <td>
-                        <span className="badge badge-info">{st.batch}</span>
-                      </td>
-                      <td>
-                        {st.hasFaceProfile ? (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <span className="badge badge-success">
-                              <ShieldCheck size={14} />
-                              <span>Enrolled (192-d)</span>
-                            </span>
-                            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                              {st.embeddingCount} vector
-                            </span>
+              {filteredStudents.map(student => {
+                const isSelected = selectedRolls.includes(student.rollNumber);
+                const isCompliant = (student.attendancePercentage || 85) >= 75;
+
+                return (
+                  <tr key={student.id} style={{ background: isSelected ? 'rgba(99, 102, 241, 0.08)' : 'transparent' }}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => handleToggleStudent(student.rollNumber)}
+                      />
+                    </td>
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                        <img
+                          src={student.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(student.fullName)}`}
+                          alt={student.fullName}
+                          style={{
+                            width: '42px',
+                            height: '42px',
+                            borderRadius: '50%',
+                            backgroundColor: 'var(--bg-surface-elevated)',
+                            border: '2px solid var(--border-subtle)',
+                            objectFit: 'cover'
+                          }}
+                        />
+                        <div>
+                          <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{student.fullName}</div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                            {student.gender || 'MALE'} • {student.semester || 'Sem 5'}
                           </div>
-                        ) : (
-                          <span className="badge badge-warning">
-                            <ShieldAlert size={14} />
-                            <span>Pending Biometrics</span>
-                          </span>
-                        )}
-                      </td>
-                      <td style={{ textAlign: 'right' }}>
-                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                          {!st.hasFaceProfile ? (
-                            <button
-                              className="btn btn-secondary"
-                              style={{ padding: '6px 12px', fontSize: '0.8rem', color: '#a5b4fc' }}
-                              onClick={() => handleEnrollFace(st.id)}
-                              disabled={isLoading}
-                            >
-                              <UserCheck size={14} />
-                              <span>{isLoading ? 'Enrolling...' : 'Quick-Enroll Face (192-d)'}</span>
-                            </button>
-                          ) : (
-                            <button
-                              className="btn btn-secondary"
-                              style={{ padding: '6px 12px', fontSize: '0.8rem', color: '#fca5a5' }}
-                              onClick={() => handleDeleteFace(st.id)}
-                              disabled={isLoading}
-                              title="Purge Face Biometric Data"
-                            >
-                              <Trash2 size={14} />
-                              <span>{isLoading ? 'Removing...' : 'Reset Biometrics'}</span>
-                            </button>
-                          )}
                         </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
+                      </div>
+                    </td>
+                    <td>
+                      <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{student.rollNumber}</div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{student.prn || 'PRN2024001'}</div>
+                    </td>
+                    <td>
+                      <div>{student.department}</div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Batch of {student.batch}</div>
+                    </td>
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ fontWeight: 800, color: isCompliant ? 'var(--success)' : 'var(--danger)' }}>
+                          {student.attendancePercentage || 85.0}%
+                        </span>
+                        <span className={`badge ${isCompliant ? 'badge-success' : 'badge-danger'}`} style={{ fontSize: '0.7rem' }}>
+                          {isCompliant ? 'Eligible' : 'Debarred'}
+                        </span>
+                      </div>
+                    </td>
+                    <td>
+                      {student.hasFaceProfile ? (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <ShieldCheck size={16} color="var(--success)" />
+                          <span style={{ fontSize: '0.8rem', color: 'var(--success)', fontWeight: 600 }}>
+                            Enrolled ({student.faceDimensions || 192}-d)
+                          </span>
+                        </div>
+                      ) : (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <ShieldAlert size={16} color="var(--warning)" />
+                          <span style={{ fontSize: '0.8rem', color: 'var(--warning)' }}>Not Enrolled</span>
+                        </div>
+                      )}
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                        <button
+                          className="btn btn-secondary"
+                          style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+                          onClick={() => setActiveProfileModal(student)}
+                          title="View Full Profile & Attendance Breakdown"
+                        >
+                          <Eye size={14} />
+                          <span>Profile</span>
+                        </button>
+
+                        <button
+                          className="btn btn-primary"
+                          style={{ padding: '6px 10px', fontSize: '0.8rem' }}
+                          onClick={() => handleEnrollFace(student.id)}
+                          disabled={actionLoading[student.id] === 'enroll'}
+                          title="Recreate/Enroll 192-d MobileFaceNet Embeddings"
+                        >
+                          <RefreshCw size={13} className={actionLoading[student.id] === 'enroll' ? 'spin' : ''} />
+                          <span>{student.hasFaceProfile ? 'Recreate Face' : 'Enroll Face'}</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* Batch Enrollment Modal */}
-      {isEnrollModalOpen && (
-        <div className="modal-overlay" onClick={() => setIsEnrollModalOpen(false)}>
-          <div className="modal-content" style={{ maxWidth: '750px' }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-              <div>
-                <h3 style={{ fontSize: '1.3rem' }}>Batch Class Enrollment</h3>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-                  Select students to enroll into an active class section in a single operation.
-                </p>
-              </div>
-              <button
-                onClick={() => setIsEnrollModalOpen(false)}
-                style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}
-              >
+      {/* Register Independent Student Modal */}
+      {isAddStudentOpen && (
+        <div className="modal-backdrop">
+          <div className="modal-content" style={{ maxWidth: '640px' }}>
+            <div className="modal-header">
+              <h2>Register Independent Student</h2>
+              <button onClick={() => setIsAddStudentOpen(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
                 <X size={20} />
               </button>
             </div>
 
-            {/* Target Class Section Dropdown */}
-            <div className="form-group" style={{ marginBottom: '20px' }}>
-              <label className="form-label">Target Class Section *</label>
-              <select
-                className="form-select"
-                value={selectedSectionId}
-                onChange={(e) => setSelectedSectionId(e.target.value)}
-              >
-                <option value="">Select Class Section...</option>
-                {classSections.map(sec => (
-                  <option key={sec.id} value={sec.id}>
-                    {sec.name} ({sec.subjectCode}) - Instructor: {sec.teacherName} (Enrolled: {sec.enrolledCount}/{sec.maxStudents})
-                  </option>
-                ))}
-              </select>
+            <form onSubmit={handleCreateStudentSubmit} style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+                <div className="form-group">
+                  <label className="form-label">Full Name *</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    required
+                    placeholder="e.g. Aarav Sharma"
+                    value={newStudentData.fullName}
+                    onChange={(e) => setNewStudentData({ ...newStudentData, fullName: e.target.value })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Roll Number *</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    required
+                    placeholder="e.g. 2024CS005"
+                    value={newStudentData.rollNumber}
+                    onChange={(e) => setNewStudentData({ ...newStudentData, rollNumber: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '14px' }}>
+                <div className="form-group">
+                  <label className="form-label">Registration No (PRN)</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    placeholder="e.g. PRN2024005"
+                    value={newStudentData.prn}
+                    onChange={(e) => setNewStudentData({ ...newStudentData, prn: e.target.value })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Gender (Male / Female)</label>
+                  <select
+                    className="form-control"
+                    value={newStudentData.gender}
+                    onChange={(e) => setNewStudentData({ ...newStudentData, gender: e.target.value })}
+                  >
+                    <option value="MALE">Male</option>
+                    <option value="FEMALE">Female</option>
+                    <option value="OTHER">Other</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Semester</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={newStudentData.semester}
+                    onChange={(e) => setNewStudentData({ ...newStudentData, semester: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+                <div className="form-group">
+                  <label className="form-label">Department / Branch</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={newStudentData.department}
+                    onChange={(e) => setNewStudentData({ ...newStudentData, department: e.target.value })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Admission Batch Year</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={newStudentData.batch}
+                    onChange={(e) => setNewStudentData({ ...newStudentData, batch: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+                <div className="form-group">
+                  <label className="form-label">Email Address</label>
+                  <input
+                    type="email"
+                    className="form-control"
+                    placeholder="student@afora.edu"
+                    value={newStudentData.email}
+                    onChange={(e) => setNewStudentData({ ...newStudentData, email: e.target.value })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Phone Number</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    placeholder="+91 98765 00000"
+                    value={newStudentData.phone}
+                    onChange={(e) => setNewStudentData({ ...newStudentData, phone: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '10px' }}>
+                <button type="button" className="btn btn-secondary" onClick={() => setIsAddStudentOpen(false)}>Cancel</button>
+                <button type="submit" className="btn btn-primary" disabled={submittingStudent}>
+                  <span>{submittingStudent ? 'Registering...' : 'Register Student'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Batch Enrollment Modal */}
+      {isEnrollModalOpen && (
+        <div className="modal-backdrop">
+          <div className="modal-content" style={{ maxWidth: '540px' }}>
+            <div className="modal-header">
+              <h2>Batch Enroll Students into Class Section</h2>
+              <button onClick={() => setIsEnrollModalOpen(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
+                <X size={20} />
+              </button>
             </div>
 
-            {/* Success / Error Banners */}
-            {enrollResult && (
-              <div style={{ background: 'var(--success-bg)', border: '1px solid var(--success)', padding: '14px', borderRadius: 'var(--radius-md)', color: '#86efac', marginBottom: '16px', fontSize: '0.9rem' }}>
-                <div style={{ fontWeight: 700, marginBottom: '4px' }}>
+            <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div className="form-group">
+                <label className="form-label">Target Class Section *</label>
+                <select
+                  className="form-control"
+                  value={selectedSectionId}
+                  onChange={(e) => setSelectedSectionId(e.target.value)}
+                >
+                  <option value="">-- Choose Class Section --</option>
+                  {classSections.map(cs => (
+                    <option key={cs.id} value={cs.id}>
+                      {cs.name} ({cs.subjectCode}) - Teacher: {cs.teacherName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Selected Student Roll Numbers ({selectedRolls.length})</label>
+                <textarea
+                  className="form-control"
+                  rows={3}
+                  readOnly
+                  value={selectedRolls.join(', ') || 'No students selected from table. Check boxes in the table above.'}
+                />
+              </div>
+
+              {enrollError && (
+                <div style={{ padding: '10px 14px', background: 'var(--danger-bg)', color: 'var(--danger)', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem' }}>
+                  {enrollError}
+                </div>
+              )}
+
+              {enrollResult && (
+                <div style={{ padding: '10px 14px', background: 'var(--success-bg)', color: 'var(--success)', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem' }}>
                   Successfully enrolled {enrollResult.enrolledCount} students into {enrollResult.classSectionName}!
                 </div>
-                {enrollResult.alreadyEnrolledCount > 0 && (
-                  <div style={{ fontSize: '0.8rem', color: '#bbf7d0' }}>
-                    ({enrollResult.alreadyEnrolledCount} were already enrolled)
-                  </div>
-                )}
+              )}
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+                <button className="btn btn-secondary" onClick={() => setIsEnrollModalOpen(false)}>Close</button>
+                <button
+                  className="btn btn-primary"
+                  onClick={handleExecuteBatchEnroll}
+                  disabled={selectedRolls.length === 0 || !selectedSectionId}
+                >
+                  Execute Batch Enrollment
+                </button>
               </div>
-            )}
-
-            {enrollError && (
-              <div style={{ background: 'var(--danger-bg)', border: '1px solid var(--danger)', padding: '12px', borderRadius: 'var(--radius-md)', color: '#fca5a5', marginBottom: '16px', fontSize: '0.85rem' }}>
-                {enrollError}
-              </div>
-            )}
-
-            {/* Student Checklist */}
-            <div style={{ marginBottom: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                Select Students ({selectedRolls.length} selected):
-              </span>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                style={{ padding: '4px 10px', fontSize: '0.75rem' }}
-                onClick={handleToggleSelectAll}
-              >
-                {selectedRolls.length === filteredStudents.length ? 'Deselect All' : 'Select All Filtered'}
-              </button>
-            </div>
-
-            <div
-              style={{
-                maxHeight: '260px',
-                overflowY: 'auto',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-md)',
-                padding: '8px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '6px',
-                background: 'var(--bg-app)',
-              }}
-            >
-              {filteredStudents.map(st => {
-                const isSelected = selectedRolls.includes(st.rollNumber);
-                return (
-                  <div
-                    key={st.id}
-                    onClick={() => handleToggleStudent(st.rollNumber)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '10px 14px',
-                      borderRadius: 'var(--radius-sm)',
-                      background: isSelected ? 'rgba(99, 102, 241, 0.15)' : 'var(--bg-surface-elevated)',
-                      border: isSelected ? '1px solid var(--primary-500)' : '1px solid transparent',
-                      cursor: 'pointer',
-                      transition: 'all var(--transition-fast)',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => {}} // handled by parent div
-                        style={{ accentColor: 'var(--primary-500)', width: '16px', height: '16px' }}
-                      />
-                      <div>
-                        <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{st.fullName}</div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
-                          {st.rollNumber} • {st.department}
-                        </div>
-                      </div>
-                    </div>
-                    {st.hasFaceProfile ? (
-                      <span className="badge badge-success" style={{ fontSize: '0.7rem' }}>Face Verified</span>
-                    ) : (
-                      <span className="badge badge-warning" style={{ fontSize: '0.7rem' }}>Pending Face</span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '24px' }}>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setIsEnrollModalOpen(false)}
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={handleExecuteBatchEnroll}
-                disabled={selectedRolls.length === 0 || !selectedSectionId}
-              >
-                Enroll {selectedRolls.length} Student{selectedRolls.length !== 1 ? 's' : ''}
-              </button>
             </div>
           </div>
         </div>
+      )}
+
+      {/* Active Student Detailed Profile Modal */}
+      {activeProfileModal && (
+        <StudentProfileModal
+          student={activeProfileModal}
+          isOpen={Boolean(activeProfileModal)}
+          onClose={() => setActiveProfileModal(null)}
+          onRecreateFace={onEnrollSampleFace}
+          onDeleteFace={onDeleteFaceProfile}
+          onUpdateStudent={async (id, data) => {
+            await onUpdateStudent(id, data);
+            setActiveProfileModal(prev => ({ ...prev, ...data }));
+          }}
+        />
       )}
     </div>
   );

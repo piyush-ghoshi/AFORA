@@ -20,6 +20,8 @@ import kotlin.test.assertTrue
  */
 class FaceMatchReviewGateTest {
 
+    private val gate = FaceMatchReviewGate()
+
     private fun entry(
         studentId: Long,
         confidenceScore: Double?,
@@ -40,14 +42,14 @@ class FaceMatchReviewGateTest {
         )
 
         // No exception thrown (R7.5).
-        FaceMatchReviewGate.require(entries)
+        gate.require(entries)
     }
 
     @Test
     fun `a score well above HIGH_CONFIDENCE also passes with no exception`() {
         val entries = listOf(entry(studentId = 1L, confidenceScore = 0.99, teacherConfirmed = false))
 
-        FaceMatchReviewGate.require(entries)
+        gate.require(entries)
     }
 
     // ── Branch 2: MEDIUM, unconfirmed ───────────────────────────────────────────
@@ -58,7 +60,7 @@ class FaceMatchReviewGateTest {
             entry(studentId = 7L, confidenceScore = FaceMatchingThresholds.MEDIUM_CONFIDENCE, teacherConfirmed = false)
         )
 
-        val ex = assertThrows<ConflictException> { FaceMatchReviewGate.require(entries) }
+        val ex = assertThrows<ConflictException> { gate.require(entries) }
 
         assertTrue("7" in (ex.message ?: ""), "expected student id 7 to be named in: ${ex.message}")
     }
@@ -68,7 +70,7 @@ class FaceMatchReviewGateTest {
         val justBelowHigh = FaceMatchingThresholds.HIGH_CONFIDENCE - 0.01
         val entries = listOf(entry(studentId = 9L, confidenceScore = justBelowHigh, teacherConfirmed = false))
 
-        val ex = assertThrows<ConflictException> { FaceMatchReviewGate.require(entries) }
+        val ex = assertThrows<ConflictException> { gate.require(entries) }
 
         assertTrue("9" in (ex.message ?: ""), "expected student id 9 to be named in: ${ex.message}")
     }
@@ -80,7 +82,7 @@ class FaceMatchReviewGateTest {
         )
 
         // No exception thrown -- explicit teacher confirmation clears the gate (R8.1, R8.2).
-        FaceMatchReviewGate.require(entries)
+        gate.require(entries)
     }
 
     // ── Branch 3: below the matching floor, with a score present ────────────────
@@ -90,7 +92,7 @@ class FaceMatchReviewGateTest {
         val belowFloor = FaceMatchingThresholds.MEDIUM_CONFIDENCE - 0.01
         val entries = listOf(entry(studentId = 13L, confidenceScore = belowFloor, teacherConfirmed = false))
 
-        val ex = assertThrows<BadRequestException> { FaceMatchReviewGate.require(entries) }
+        val ex = assertThrows<BadRequestException> { gate.require(entries) }
 
         assertTrue("13" in (ex.message ?: ""), "expected student id 13 to be named in: ${ex.message}")
     }
@@ -102,7 +104,7 @@ class FaceMatchReviewGateTest {
 
         // A below-floor score must carry no corresponding Face_Match_Candidate at all (R7.3,
         // R9.3); teacherConfirmed is irrelevant to this branch.
-        assertThrows<BadRequestException> { FaceMatchReviewGate.require(entries) }
+        assertThrows<BadRequestException> { gate.require(entries) }
     }
 
     // ── Null confidenceScore is skipped entirely ─────────────────────────────────
@@ -114,8 +116,8 @@ class FaceMatchReviewGateTest {
 
         // Neither throws: a null score (manual marking) is skipped entirely, independent of
         // teacherConfirmed.
-        FaceMatchReviewGate.require(unconfirmedManual)
-        FaceMatchReviewGate.require(confirmedManual)
+        gate.require(unconfirmedManual)
+        gate.require(confirmedManual)
     }
 
     // ── A mixed batch reports every offending id ────────────────────────────────
@@ -133,7 +135,7 @@ class FaceMatchReviewGateTest {
         // invalid is checked before unresolved inside require(), so a batch containing both
         // an invalid and an unresolved entry surfaces BadRequestException naming every
         // invalid id, not the unresolved one.
-        val ex = assertThrows<BadRequestException> { FaceMatchReviewGate.require(entries) }
+        val ex = assertThrows<BadRequestException> { gate.require(entries) }
 
         assertTrue("3" in (ex.message ?: ""), "expected student id 3 to be named in: ${ex.message}")
         assertTrue("4" in (ex.message ?: ""), "expected student id 4 to be named in: ${ex.message}")
@@ -149,7 +151,7 @@ class FaceMatchReviewGateTest {
             entry(studentId = 8L, confidenceScore = null) // skipped
         )
 
-        val ex = assertThrows<ConflictException> { FaceMatchReviewGate.require(entries) }
+        val ex = assertThrows<ConflictException> { gate.require(entries) }
 
         assertTrue("2" in (ex.message ?: ""), "expected student id 2 to be named in: ${ex.message}")
         assertTrue("6" in (ex.message ?: ""), "expected student id 6 to be named in: ${ex.message}")
@@ -163,11 +165,11 @@ class FaceMatchReviewGateTest {
             entry(studentId = 3L, confidenceScore = null)
         )
 
-        FaceMatchReviewGate.require(entries)
+        gate.require(entries)
     }
 
     @Test
     fun `an empty entry list passes with no exception`() {
-        FaceMatchReviewGate.require(emptyList())
+        gate.require(emptyList())
     }
 }

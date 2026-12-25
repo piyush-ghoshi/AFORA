@@ -12,17 +12,30 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
+import com.afora.android.ui.theme.CardBorder
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.RateReview
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.afora.shared.domain.model.TimetableSlot
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -130,6 +143,21 @@ private fun DashboardContent(
     onScanCameraClick: ((Long) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    var selectedTab by remember { mutableStateOf(0) } // 0 = Today's Classes, 1 = Weekly Timetable
+    var selectedDayOfWeek by remember {
+        val calDay = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)
+        val mapped = when (calDay) {
+            java.util.Calendar.MONDAY -> 1
+            java.util.Calendar.TUESDAY -> 2
+            java.util.Calendar.WEDNESDAY -> 3
+            java.util.Calendar.THURSDAY -> 4
+            java.util.Calendar.FRIDAY -> 5
+            java.util.Calendar.SATURDAY -> 6
+            else -> 1
+        }
+        mutableStateOf(mapped)
+    }
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -144,30 +172,239 @@ private fun DashboardContent(
                 onClick = onNavigateToLeaveReview
             )
         }
+
+        // Segmented Switcher: Today's Schedule vs Weekly Timetable
         item {
-            Column {
-                Text(
-                    text = "Today's Schedule",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                val count = data.todaySchedule.size
-                Text(
-                    text = SimpleDateFormat("EEEE, MMM d, yyyy", Locale.getDefault()).format(Date()) +
-                        " \u2022 $count ${if (count == 1) "Session" else "Sessions"}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val tabs = listOf(
+                        "Today's Classes (${data.todaySchedule.size})" to Icons.Filled.Schedule,
+                        "Weekly Timetable" to Icons.Filled.CalendarMonth
+                    )
+                    tabs.forEachIndexed { index, (label, icon) ->
+                        val isSelected = selectedTab == index
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { selectedTab = index }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(vertical = 10.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
-        if (data.todaySchedule.isEmpty()) {
-            item { EmptyScheduleCard() }
+
+        if (selectedTab == 0) {
+            // ── Today's Schedule Mode ──
+            item {
+                Column {
+                    Text(
+                        text = "Today's Schedule",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    val count = data.todaySchedule.size
+                    Text(
+                        text = SimpleDateFormat("EEEE, MMM d, yyyy", Locale.getDefault()).format(Date()) +
+                            " \u2022 $count ${if (count == 1) "Session" else "Sessions"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            if (data.todaySchedule.isEmpty()) {
+                item { EmptyScheduleCard() }
+            } else {
+                items(data.todaySchedule) { session ->
+                    SessionCard(
+                        session = session,
+                        onClick = { onSessionClick(session.id) },
+                        onScanCameraClick = onScanCameraClick
+                    )
+                }
+            }
         } else {
-            items(data.todaySchedule) { session ->
-                SessionCard(
-                    session = session,
-                    onClick = { onSessionClick(session.id) },
-                    onScanCameraClick = onScanCameraClick
+            // ── Weekly Timetable Mode ──
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "My Personal Teaching Timetable",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Select a day to view recurring lecture commitments and classroom allocations",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    // Weekday Filter Chips - Scrollable & Stitch UI styled
+                    val days = listOf(
+                        1 to "Monday",
+                        2 to "Tuesday",
+                        3 to "Wednesday",
+                        4 to "Thursday",
+                        5 to "Friday",
+                        6 to "Saturday"
+                    )
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(days) { (dayNum, dayName) ->
+                            val isDaySelected = selectedDayOfWeek == dayNum
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = if (isDaySelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, if (isDaySelected) MaterialTheme.colorScheme.primary else CardBorder),
+                                modifier = Modifier.clickable { selectedDayOfWeek = dayNum }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (isDaySelected) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(6.dp)
+                                                .background(MaterialTheme.colorScheme.primary, CircleShape)
+                                        )
+                                    }
+                                    Text(
+                                        text = dayName.take(3).uppercase(),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (isDaySelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isDaySelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            val daySlots = data.weeklyTimetable.filter { it.dayOfWeek == selectedDayOfWeek }
+            if (daySlots.isEmpty()) {
+                item {
+                    AforaCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.CalendarMonth,
+                                contentDescription = null,
+                                modifier = Modifier.size(36.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            )
+                            Text(
+                                text = "No lectures scheduled",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "You have no teaching periods assigned for this day (Off / Research Hours).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            } else {
+                items(daySlots) { slot ->
+                    WeeklyTimetableSlotCard(slot = slot)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeeklyTimetableSlotCard(slot: TimetableSlot) {
+    AforaCard(
+        modifier = Modifier.fillMaxWidth(),
+        barColor = MaterialTheme.colorScheme.primary
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(4.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
+                modifier = Modifier.size(44.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = slot.subjectCode.take(4),
+                        style = MonoTextStyle,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${slot.subjectCode} • ${slot.subjectName}",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = "${slot.startTime} – ${slot.endTime} • ${slot.roomNumber ?: "Room TBA"}",
+                    style = MonoTextStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "Class Section #${slot.classSectionId}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }
@@ -371,8 +608,9 @@ private fun SessionFooter(
                     if (onScanCameraClick != null) {
                         Surface(
                             onClick = { onScanCameraClick(session.id) },
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer
+                            shape = RoundedCornerShape(4.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),

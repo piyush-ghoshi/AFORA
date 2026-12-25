@@ -159,5 +159,8 @@ data class StudentSummaryResponse(
     val batch: String,
     val hasFaceProfile: Boolean = false,
     val faceDimensions: Int? = null,
-    val embeddingCount: Int = 0
+    val embeddingCount: Int = 0,
+    val faceStatus: String = "NONE",
+    val faceModelId: String? = null,
+    val faceRegisteredAt: String? = null
 )

@@ -3,6 +3,7 @@ package com.afora.android.ui.faceprofile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.afora.shared.data.repository.FaceProfileRepository
+import com.afora.shared.face.EmbeddingMath
 import com.afora.shared.util.Result
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,18 +68,25 @@ class FaceRegistrationViewModel @Inject constructor(
     }
 
     /**
-     * R13.3: generate one Face_Embedding "shot" entirely on-device (see the
-     * class KDoc for why [generatePlaceholderEmbedding] stands in for
-     * `OnDeviceFaceMatcher.generateEmbedding` this wave) and append it to the
-     * captured set. A no-op outside [FaceRegistrationUiState.Capturing] or
-     * while a registration submission is in flight.
+     * Appends one real, finite, non-zero on-device Face_Embedding shot to the
+     * captured set. No nullable overload or placeholder generator exists: empty,
+     * non-finite, or zero-norm vectors are rejected before submission.
      */
-    fun captureShot() {
+    fun captureShot(embedding: List<Double>) {
         val state = _uiState.value as? FaceRegistrationUiState.Capturing ?: return
         if (state.isSubmitting) return
 
+        val floats = FloatArray(embedding.size) { embedding[it].toFloat() }
+        val validated = EmbeddingMath.finalize(floats)
+        if (validated == null) {
+            _uiState.value = state.copy(
+                captureError = "Invalid face capture. Please keep your face centered in good lighting and try again."
+            )
+            return
+        }
+
         _uiState.value = state.copy(
-            capturedEmbeddings = state.capturedEmbeddings + listOf(generatePlaceholderEmbedding()),
+            capturedEmbeddings = state.capturedEmbeddings + listOf(validated.map { it.toDouble() }),
             captureError = null
         )
     }
@@ -122,18 +130,4 @@ class FaceRegistrationViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Wave-3 placeholder embedding (see the class KDoc). Fixed dimensionality
-     * across every "shot" so a multi-shot registration satisfies the
-     * server's within-request dimensionality-consistency check (R2.7) --
-     * this is not real biometric data by any measure and exists only so the
-     * consent -> capture -> transmit -> confirm flow can be exercised end to
-     * end until a real `OnDeviceFaceMatcher` replaces task 15's stub.
-     */
-    private fun generatePlaceholderEmbedding(): List<Double> =
-        List(PLACEHOLDER_EMBEDDING_DIMENSIONS) { 0.0 }
-
-    private companion object {
-        const val PLACEHOLDER_EMBEDDING_DIMENSIONS = 128
-    }
 }

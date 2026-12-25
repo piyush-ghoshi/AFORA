@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.afora.android.ui.components.AforaBottomBar
 import com.afora.android.ui.components.AforaCard
+import com.afora.android.ui.components.AforaSubScreenTopBar
 import com.afora.android.ui.components.BottomBarItem
 import com.afora.android.ui.components.ErrorBox
 import com.afora.android.ui.components.InfoBanner
@@ -87,13 +88,9 @@ fun TeacherLeaveReviewScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
-                title = { Text("Leave Review", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
+            AforaSubScreenTopBar(
+                title = "Leave Review",
+                onBack = onBack
             )
         },
         bottomBar = {

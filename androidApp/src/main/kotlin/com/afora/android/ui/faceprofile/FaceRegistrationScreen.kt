@@ -2,6 +2,10 @@ package com.afora.android.ui.faceprofile
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import com.afora.android.di.FaceEntryPoint
+import com.afora.android.face.EmbedderUnavailableException
+import dagger.hilt.android.EntryPointAccessors
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -22,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -68,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.afora.android.ui.components.AforaCard
+import com.afora.android.ui.components.AforaSubScreenTopBar
 import com.afora.android.ui.components.InfoBanner
 import com.afora.android.ui.theme.StatusAbsent
 import com.afora.android.ui.theme.StatusAbsentContainer
@@ -98,7 +104,7 @@ fun FaceRegistrationScreen(
     uiState: FaceRegistrationUiState,
     onBack: () -> Unit,
     onAffirmConsent: () -> Unit,
-    onCaptureShot: () -> Unit,
+    onCaptureShot: (List<Double>) -> Unit = {},
     onRegister: () -> Unit,
     modifier: Modifier = Modifier,
     onResetShots: () -> Unit = {}
@@ -106,13 +112,9 @@ fun FaceRegistrationScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
-                title = { Text("Face Registration", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
+            AforaSubScreenTopBar(
+                title = "Face Registration",
+                onBack = onBack
             )
         }
     ) { padding ->
@@ -121,6 +123,7 @@ fun FaceRegistrationScreen(
                 .padding(padding)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -202,7 +205,7 @@ private fun ConsentSection(
 @Composable
 private fun CaptureSection(
     state: FaceRegistrationUiState.Capturing,
-    onCaptureShot: () -> Unit,
+    onCaptureShot: (List<Double>) -> Unit,
     onRegister: () -> Unit,
     onResetShots: () -> Unit = {}
 ) {
@@ -232,6 +235,7 @@ private fun CaptureSection(
     }
 
     val shotCount = state.capturedEmbeddings.size
+    var embedderError by remember { mutableStateOf<String?>(null) }
 
     AforaCard(modifier = Modifier.fillMaxWidth(), barColor = MaterialTheme.colorScheme.primary) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -292,19 +296,18 @@ private fun CaptureSection(
                 ) {
                     Text("Grant Camera Permission", fontWeight = FontWeight.SemiBold)
                 }
-
-                OutlinedButton(
-                    onClick = onCaptureShot,
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Capture Without Camera (Test Mode)")
-                }
             }
         }
     } else {
         var isFaceDetected by remember { mutableStateOf(false) }
         var isFlashing by remember { mutableStateOf(false) }
+        var latestFaceCrop by remember { mutableStateOf<Bitmap?>(null) }
+        val faceMatcher = remember(context) {
+            EntryPointAccessors.fromApplication(
+                context.applicationContext,
+                FaceEntryPoint::class.java
+            ).faceMatcher()
+        }
 
         val detector = remember {
             FaceDetection.getClient(
@@ -350,13 +353,33 @@ private fun CaptureSection(
                             .build()
 
                         imageAnalysis.setAnalyzer(cameraExecutor) { imageProxy ->
-                            val mediaImage = imageProxy.image
-                            if (mediaImage != null) {
-                                val rotationDegrees = imageProxy.imageInfo.rotationDegrees
-                                val inputImage = InputImage.fromMediaImage(mediaImage, rotationDegrees)
+                            val bitmap = try {
+                                imageProxy.toBitmap()
+                            } catch (e: Exception) {
+                                null
+                            }
+                            if (bitmap != null) {
+                                val inputImage = InputImage.fromBitmap(bitmap, imageProxy.imageInfo.rotationDegrees)
                                 detector.process(inputImage)
                                     .addOnSuccessListener { faces ->
-                                        isFaceDetected = faces.isNotEmpty()
+                                        val face = faces.firstOrNull()
+                                        if (face != null) {
+                                            isFaceDetected = true
+                                            try {
+                                                val bounds = face.boundingBox
+                                                val left = bounds.left.coerceIn(0, bitmap.width - 1)
+                                                val top = bounds.top.coerceIn(0, bitmap.height - 1)
+                                                val width = bounds.width().coerceIn(1, bitmap.width - left)
+                                                val height = bounds.height().coerceIn(1, bitmap.height - top)
+                                                if (width > 20 && height > 20) {
+                                                    latestFaceCrop = Bitmap.createBitmap(bitmap, left, top, width, height)
+                                                }
+                                            } catch (e: Exception) {
+                                                // ignore crop exception
+                                            }
+                                        } else {
+                                            isFaceDetected = false
+                                        }
                                     }
                                     .addOnCompleteListener {
                                         imageProxy.close()
@@ -513,9 +536,18 @@ private fun CaptureSection(
                         delay(120)
                         isFlashing = false
                     }
-                    onCaptureShot()
+                    val crop = latestFaceCrop
+                    if (crop != null) {
+                        try {
+                            val embedding = faceMatcher.embedBitmap(crop)
+                            embedderError = null
+                            onCaptureShot(embedding.map { it.toDouble() })
+                        } catch (e: EmbedderUnavailableException) {
+                            embedderError = "Face scanning is unavailable on this build: ${e.message}"
+                        }
+                    }
                 },
-                enabled = !state.isSubmitting && shotCount < 4,
+                enabled = !state.isSubmitting && shotCount < 4 && latestFaceCrop != null,
                 modifier = Modifier
                     .size(72.dp)
                     .clip(CircleShape)
@@ -533,6 +565,15 @@ private fun CaptureSection(
                 )
             }
         }
+    }
+
+    if (embedderError != null) {
+        InfoBanner(
+            text = embedderError!!,
+            containerColor = StatusAbsentContainer,
+            contentColor = StatusAbsent,
+            icon = Icons.Filled.Warning
+        )
     }
 
     if (state.captureError != null) {

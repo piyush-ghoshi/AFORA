@@ -47,8 +47,6 @@ logging:
     root: INFO
     com.afora.backend: DEBUG
     org.springframework.web: INFO
-    org.hibernate.SQL: DEBUG
-    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
 
 # Firebase Configuration (Phase A2)
 firebase:
@@ -61,3 +59,20 @@ cors:
   allowed-headers: "*"
   allow-credentials: true
   max-age: 3600
+
+# Face Recognition Policy (server-owned; device consumes from enrolled-embeddings response)
+afora:
+  face:
+    model:
+      id: ${AFORA_FACE_MODEL_ID:mobilefacenet-112-192-v1}
+      dimensions: ${AFORA_FACE_MODEL_DIMENSIONS:192}
+      min-samples: ${AFORA_FACE_MODEL_MIN_SAMPLES:3}
+      max-samples: ${AFORA_FACE_MODEL_MAX_SAMPLES:8}
+    matching:
+      high: ${AFORA_FACE_MATCHING_HIGH:0.80}
+      medium: ${AFORA_FACE_MATCHING_MEDIUM:0.60}
+      floor: ${AFORA_FACE_MATCHING_FLOOR:0.60}
+      ambiguity-margin: ${AFORA_FACE_MATCHING_AMBIGUITY_MARGIN:0.05}
+      min-consistent-frames: ${AFORA_FACE_MATCHING_MIN_CONSISTENT_FRAMES:3}
+    distribution:
+      enabled: ${AFORA_FACE_DISTRIBUTION_ENABLED:true}

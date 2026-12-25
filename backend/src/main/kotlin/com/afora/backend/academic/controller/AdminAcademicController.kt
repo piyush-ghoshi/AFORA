@@ -42,14 +42,6 @@ class AdminAcademicController(
         return ResponseEntity.ok(adminAcademicService.listStudents(batch, department))
     }
 
-    @Operation(summary = "Register Sample Face Profile", description = "Enrolls sample 192-d face profile with consent for testing attendance")
-    @PostMapping("/students/{studentId}/face-profile")
-    fun registerSampleFace(
-        @PathVariable studentId: Long
-    ): ResponseEntity<StudentSummaryResponse> {
-        return ResponseEntity.ok(adminAcademicService.registerSampleFace(studentId))
-    }
-
     @Operation(summary = "Purge Student Face Profile", description = "Deletes registered face embeddings and profile for a student")
     @DeleteMapping("/students/{studentId}/face-profile")
     fun deleteFaceProfile(
@@ -128,15 +120,6 @@ class AdminAcademicController(
         @RequestBody req: GenerateSessionsRequest
     ): ResponseEntity<GenerateSessionsResponse> {
         return ResponseEntity.ok(adminAcademicService.generateSessions(req))
-    }
-
-    @Operation(
-        summary = "Provision Test Users in Firebase Auth",
-        description = "Creates or syncs student1, student2, student3, and teacher1 accounts in Firebase Auth with emailVerified=true and known passwords"
-    )
-    @PostMapping("/test-users/provision")
-    fun provisionTestUsers(): ResponseEntity<List<Map<String, String>>> {
-        return ResponseEntity.ok(adminAcademicService.provisionDefaultTestUsers())
     }
 }
 

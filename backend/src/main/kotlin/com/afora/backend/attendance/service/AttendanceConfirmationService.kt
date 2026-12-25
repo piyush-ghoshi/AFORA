@@ -59,7 +59,8 @@ class AttendanceConfirmationService(
     private val objectMapper: ObjectMapper,
     private val clock: Clock,
     @Autowired(required = false)
-    private val notificationPushService: NotificationPushService? = null
+    private val notificationPushService: NotificationPushService? = null,
+    private val faceMatchReviewGate: FaceMatchReviewGate = FaceMatchReviewGate()
 ) {
 
     /**
@@ -139,9 +140,9 @@ class AttendanceConfirmationService(
             )
         }
 
-        // 7.5. R8.5, R9.6: server-side enforcement of the Review_Queue gate (Settled Decision B) —
+        // 7.5. R8.5, R9.6: server-side enforcement of the Review_Queue gate —
         // recomputed from confidenceScore, never from the client-reported method.
-        FaceMatchReviewGate.require(request.entries)
+        faceMatchReviewGate.require(request.entries)
 
         // 8. R5.1, R5.2, R5.4, R5.5, R5.6: membership and completeness.
         val classSectionId = requireNotNull(session.classSection?.id) {

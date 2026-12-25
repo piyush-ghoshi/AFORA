@@ -1,25 +1,36 @@
 import React, { useState, useEffect } from 'react';
 import { api } from './api';
+import { getSession, setUnauthorizedHandler, signOutAdmin } from './auth';
+import LoginGate from './components/LoginGate';
 import Sidebar from './components/Sidebar';
 import Overview from './components/Overview';
+import AcademicHierarchyView from './components/AcademicHierarchyView';
+import TeachersView from './components/TeachersView';
+import StudentsFaceView from './components/StudentsFaceView';
 import ClassSectionsView from './components/ClassSectionsView';
 import TimetableView from './components/TimetableView';
-import StudentsFaceView from './components/StudentsFaceView';
+import ExamTimetableView from './components/ExamTimetableView';
+import NotificationsView from './components/NotificationsView';
 import GenerateSessionsModal from './components/GenerateSessionsModal';
 import { RefreshCw, CheckCircle, AlertTriangle, Layers } from 'lucide-react';
 
 export default function App() {
+  const [authSession, setAuthSession] = useState(() => getSession());
   const [currentTab, setCurrentTab] = useState('overview');
   const [isConnected, setIsConnected] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Core Data
+  // Core Institutional & Master Data
+  const [programs, setPrograms] = useState([]);
+  const [branches, setBranches] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [students, setStudents] = useState([]);
   const [classSections, setClassSections] = useState([]);
   const [timetableSlots, setTimetableSlots] = useState([]);
+  const [examSchedules, setExamSchedules] = useState([]);
+  const [notifications, setNotifications] = useState([]);
 
   // Modals & UI States
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
@@ -35,19 +46,37 @@ export default function App() {
 
   const loadAllData = async () => {
     try {
-      const [tList, subList, stList, secList, slotList] = await Promise.all([
+      const [
+        progList,
+        brList,
+        tList,
+        subList,
+        stList,
+        secList,
+        slotList,
+        examList,
+        noticeList
+      ] = await Promise.all([
+        api.getPrograms(),
+        api.getBranches(),
         api.getTeachers(),
         api.getSubjects(),
         api.getStudents(),
         api.getClassSections(),
         api.getTimetableSlots(),
+        api.getExamSchedules(),
+        api.getNotifications()
       ]);
 
+      setPrograms(progList || []);
+      setBranches(brList || []);
       setTeachers(tList || []);
       setSubjects(subList || []);
       setStudents(stList || []);
       setClassSections(secList || []);
       setTimetableSlots(slotList || []);
+      setExamSchedules(examList || []);
+      setNotifications(noticeList || []);
       setIsConnected(true);
     } catch (err) {
       console.error('Failed to load data:', err);
@@ -60,20 +89,113 @@ export default function App() {
   };
 
   useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setAuthSession(null);
+      setIsConnected(false);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!authSession) {
+      setLoading(false);
+      return;
+    }
     loadAllData();
-    // Heartbeat every 20 seconds
+    // Heartbeat every 25 seconds
     const interval = setInterval(() => {
       api.checkHealth().then(ok => setIsConnected(ok));
-    }, 20000);
+    }, 25000);
     return () => clearInterval(interval);
-  }, []);
+  }, [authSession]);
+
+  if (!authSession) {
+    return (
+      <LoginGate
+        onSignedIn={(session) => {
+          setLoading(true);
+          setAuthSession(session);
+        }}
+      />
+    );
+  }
 
   const handleRefresh = () => {
     setRefreshing(true);
     loadAllData();
   };
 
-  // Handlers
+  // -------------------------------------------------------------------------
+  // Handlers for Academic Topology
+  // -------------------------------------------------------------------------
+  const handleCreateProgram = async (data) => {
+    const created = await api.createProgram(data);
+    showNotification(`Academic Program "${created.name}" created!`);
+    await loadAllData();
+  };
+
+  const handleCreateBranch = async (data) => {
+    const created = await api.createBranch(data);
+    showNotification(`Department Branch "${created.name}" created!`);
+    await loadAllData();
+  };
+
+  // -------------------------------------------------------------------------
+  // Handlers for Faculty / Teachers
+  // -------------------------------------------------------------------------
+  const handleCreateTeacher = async (data) => {
+    const created = await api.createTeacher(data);
+    showNotification(`Faculty "${created.fullName}" registered successfully!`);
+    await loadAllData();
+  };
+
+  const handleUpdateTeacher = async (id, data) => {
+    await api.updateTeacher(id, data);
+    showNotification('Faculty details updated successfully!');
+    await loadAllData();
+  };
+
+  const handleDeleteTeacher = async (id) => {
+    await api.deleteTeacher(id);
+    showNotification('Faculty record removed');
+    await loadAllData();
+  };
+
+  // -------------------------------------------------------------------------
+  // Handlers for Students & Biometrics
+  // -------------------------------------------------------------------------
+  const handleCreateStudent = async (data) => {
+    const created = await api.createStudent(data);
+    showNotification(`Student "${created.fullName}" (${created.rollNumber}) registered!`);
+    await loadAllData();
+  };
+
+  const handleUpdateStudent = async (id, data) => {
+    await api.updateStudent(id, data);
+    showNotification('Student profile updated successfully!');
+    await loadAllData();
+  };
+
+  const handleDeleteStudent = async (id) => {
+    await api.deleteStudent(id);
+    showNotification('Student record removed');
+    await loadAllData();
+  };
+
+  const handleEnrollSampleFace = async (studentId) => {
+    const updated = await api.recreateFaceEmbedding(studentId);
+    showNotification(`192-d MobileFaceNet profile generated/re-created in-place!`);
+    setStudents(prev => prev.map(s => s.id === studentId ? { ...s, ...updated } : s));
+  };
+
+  const handleDeleteFaceProfile = async (studentId) => {
+    await api.deleteFaceProfile(studentId);
+    showNotification(`Biometric profile purged for student #${studentId}`);
+    setStudents(prev => prev.map(s => s.id === studentId ? { ...s, hasFaceProfile: false, embeddingCount: 0 } : s));
+  };
+
+  // -------------------------------------------------------------------------
+  // Handlers for Classes & Timetable
+  // -------------------------------------------------------------------------
   const handleCreateSection = async (data) => {
     const created = await api.createClassSection(data);
     showNotification(`Class Section "${created.name}" created successfully!`);
@@ -82,21 +204,8 @@ export default function App() {
 
   const handleCreateSlot = async (data) => {
     const created = await api.createTimetableSlot(data);
-    showNotification(`Recurring weekly slot added on ${created.dayOfWeekName} (${created.startTime}-${created.endTime})!`);
+    showNotification(`Recurring weekly slot added on ${created.dayOfWeekName || 'scheduled day'} (${created.startTime}-${created.endTime})!`);
     await loadAllData();
-  };
-
-  const handleEnrollSampleFace = async (studentId) => {
-    const updated = await api.registerSampleFace(studentId);
-    showNotification(`192-d MobileFaceNet profile enrolled for ${updated.fullName} (${updated.rollNumber})!`);
-    // update local student list
-    setStudents(prev => prev.map(s => s.id === studentId ? updated : s));
-  };
-
-  const handleDeleteFaceProfile = async (studentId) => {
-    await api.deleteFaceProfile(studentId);
-    showNotification(`Biometric profile purged for student #${studentId}`);
-    setStudents(prev => prev.map(s => s.id === studentId ? { ...s, hasFaceProfile: false, embeddingCount: 0 } : s));
   };
 
   const handleBatchEnroll = async (classSectionId, rollNumbers) => {
@@ -118,12 +227,43 @@ export default function App() {
     setCurrentTab('students');
   };
 
+  // -------------------------------------------------------------------------
+  // Handlers for Exams & Notifications
+  // -------------------------------------------------------------------------
+  const handleCreateExamSchedule = async (data) => {
+    await api.createExamSchedule(data);
+    showNotification(`Scheduled examination paper for ${data.subjectCode} on ${data.examDate}!`);
+    await loadAllData();
+  };
+
+  const handleDeleteExamSchedule = async (id) => {
+    await api.deleteExamSchedule(id);
+    showNotification('Examination slot removed');
+    await loadAllData();
+  };
+
+  const handleCreateNotification = async (data) => {
+    await api.createNotification(data);
+    showNotification('Announcement broadcasted across campus!');
+    await loadAllData();
+  };
+
+  const handleDeleteNotification = async (id) => {
+    await api.deleteNotification(id);
+    showNotification('Notice dismissed');
+    await loadAllData();
+  };
+
   const getPageTitle = () => {
     switch (currentTab) {
+      case 'hierarchy': return { title: 'Institutional Academic Topology', subtitle: 'Degrees, Programs, Branches, Semesters, and Course Catalog' };
+      case 'teachers': return { title: 'Faculty & Teachers Registry', subtitle: 'Independent instructor master records, department assignments, and teaching workloads' };
+      case 'students': return { title: 'Independent Students & Biometrics', subtitle: 'Master student registry, gender avatars, 192-d MobileFaceNet biometrics, and attendance' };
       case 'classes': return { title: 'Class Sections Studio', subtitle: 'Course offerings, room assignments, and faculty instructor bindings' };
-      case 'timetable': return { title: 'Weekly Timetable Matrix', subtitle: 'Recurring lecture schedule matrix across weekdays' };
-      case 'students': return { title: 'Students & Biometrics', subtitle: 'MobileFaceNet biometric face profiles and class section enrollment' };
-      default: return { title: 'Dashboard Overview', subtitle: 'Unified academic operations and biometric system monitoring' };
+      case 'timetable': return { title: 'Multi-Dimensional Timetable Matrix', subtitle: 'Recurring lecture schedule matrix across weekdays with clash avoidance' };
+      case 'exams': return { title: 'Institutional Examination Timetable', subtitle: 'Examination schedule matrix, seating blocks, and uploadable media circulars' };
+      case 'notifications': return { title: 'Notice Board & Alerts System', subtitle: 'Campus broadcasts, statutory attendance debarment warnings, and circular announcements' };
+      default: return { title: 'Executive Overview', subtitle: 'Institutional academic operations and biometric system monitoring' };
     }
   };
 
@@ -171,34 +311,33 @@ export default function App() {
         onOpenGenerateModal={() => setIsGenerateModalOpen(true)}
       />
 
-      {/* Main Content */}
+      {/* Main Content Area */}
       <main className="main-content">
-        {/* Top Bar */}
-        <header className="top-bar">
+        {/* Header Bar */}
+        <header className="content-header">
           <div>
-            <div className="page-title">{pageInfo.title}</div>
-            <div className="page-subtitle">{pageInfo.subtitle}</div>
+            <h1 className="header-title">{pageInfo.title}</h1>
+            <p className="header-subtitle">{pageInfo.subtitle}</p>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div className="header-actions">
             <button
               className="btn btn-secondary"
               onClick={handleRefresh}
               disabled={refreshing}
-              title="Refresh Data"
             >
               <RefreshCw size={16} className={refreshing ? 'spin' : ''} />
-              <span>{refreshing ? 'Refreshing...' : 'Sync'}</span>
+              <span>{refreshing ? 'Refreshing...' : 'Sync Data'}</span>
             </button>
           </div>
         </header>
 
-        {/* Content Body */}
+        {/* Tab Content Display */}
         <div className="content-body">
           {loading ? (
-            <div style={{ textAlign: 'center', padding: '100px 0', color: 'var(--text-secondary)' }}>
-              <div style={{ fontSize: '1.2rem', marginBottom: '8px' }}>Connecting to AFORA Core API...</div>
-              <p style={{ fontSize: '0.85rem' }}>Loading teachers, timetable, and enrollment matrices.</p>
+            <div style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>
+              <RefreshCw size={36} className="spin" style={{ margin: '0 auto 16px', color: 'var(--primary-500)' }} />
+              <p style={{ fontSize: '1.1rem' }}>Loading Institutional Academic Suite...</p>
             </div>
           ) : (
             <>
@@ -208,10 +347,46 @@ export default function App() {
                   teachers={teachers}
                   students={students}
                   timetableSlots={timetableSlots}
+                  examSchedules={examSchedules}
+                  notifications={notifications}
                   onOpenGenerateModal={() => setIsGenerateModalOpen(true)}
-                  onNavigateToClasses={() => setCurrentTab('classes')}
-                  onNavigateToTimetable={() => setCurrentTab('timetable')}
-                  onNavigateToStudents={() => setCurrentTab('students')}
+                  onNavigateTab={(tab) => setCurrentTab(tab)}
+                />
+              )}
+
+              {currentTab === 'hierarchy' && (
+                <AcademicHierarchyView
+                  programs={programs}
+                  branches={branches}
+                  subjects={subjects}
+                  classSections={classSections}
+                  onCreateProgram={handleCreateProgram}
+                  onCreateBranch={handleCreateBranch}
+                />
+              )}
+
+              {currentTab === 'teachers' && (
+                <TeachersView
+                  teachers={teachers}
+                  timetableSlots={timetableSlots}
+                  classSections={classSections}
+                  onCreateTeacher={handleCreateTeacher}
+                  onUpdateTeacher={handleUpdateTeacher}
+                  onDeleteTeacher={handleDeleteTeacher}
+                />
+              )}
+
+              {currentTab === 'students' && (
+                <StudentsFaceView
+                  students={students}
+                  classSections={classSections}
+                  onEnrollSampleFace={handleEnrollSampleFace}
+                  onDeleteFaceProfile={handleDeleteFaceProfile}
+                  onBatchEnroll={handleBatchEnroll}
+                  onCreateStudent={handleCreateStudent}
+                  onUpdateStudent={handleUpdateStudent}
+                  onDeleteStudent={handleDeleteStudent}
+                  initialSectionId={initialBatchEnrollSectionId}
                 />
               )}
 
@@ -229,18 +404,26 @@ export default function App() {
                 <TimetableView
                   timetableSlots={timetableSlots}
                   classSections={classSections}
+                  teachers={teachers}
                   onCreateSlot={handleCreateSlot}
+                  onOpenGenerateModal={() => setIsGenerateModalOpen(true)}
                 />
               )}
 
-              {currentTab === 'students' && (
-                <StudentsFaceView
-                  students={students}
-                  classSections={classSections}
-                  onEnrollSampleFace={handleEnrollSampleFace}
-                  onDeleteFaceProfile={handleDeleteFaceProfile}
-                  onBatchEnroll={handleBatchEnroll}
-                  initialSectionId={initialBatchEnrollSectionId}
+              {currentTab === 'exams' && (
+                <ExamTimetableView
+                  examSchedules={examSchedules}
+                  subjects={subjects}
+                  onCreateExamSchedule={handleCreateExamSchedule}
+                  onDeleteExamSchedule={handleDeleteExamSchedule}
+                />
+              )}
+
+              {currentTab === 'notifications' && (
+                <NotificationsView
+                  notifications={notifications}
+                  onCreateNotification={handleCreateNotification}
+                  onDeleteNotification={handleDeleteNotification}
                 />
               )}
             </>
@@ -249,12 +432,14 @@ export default function App() {
       </main>
 
       {/* Generate Sessions Modal */}
-      <GenerateSessionsModal
-        isOpen={isGenerateModalOpen}
-        onClose={() => setIsGenerateModalOpen(false)}
-        classSections={classSections}
-        onGenerate={handleGenerateSessions}
-      />
+      {isGenerateModalOpen && (
+        <GenerateSessionsModal
+          isOpen={isGenerateModalOpen}
+          onClose={() => setIsGenerateModalOpen(false)}
+          classSections={classSections}
+          onGenerate={handleGenerateSessions}
+        />
+      )}
     </div>
   );
 }

@@ -32,6 +32,7 @@ import kotlin.test.assertTrue
  */
 class FaceMatchReviewGatePropertyTest {
 
+    private val gate = FaceMatchReviewGate()
     private val highConfidence = FaceMatchingThresholds.HIGH_CONFIDENCE
     private val mediumConfidence = FaceMatchingThresholds.MEDIUM_CONFIDENCE
 
@@ -86,7 +87,7 @@ class FaceMatchReviewGatePropertyTest {
                 // own check order (invalid before unresolved).
                 invalidIds.isNotEmpty() -> {
                     val exception = assertFailsWith<BadRequestException> {
-                        FaceMatchReviewGate.require(entries)
+                        gate.require(entries)
                     }
                     assertTrue(
                         exception.message!!.contains(invalidIds.toString()),
@@ -95,7 +96,7 @@ class FaceMatchReviewGatePropertyTest {
                 }
                 unresolvedIds.isNotEmpty() -> {
                     val exception = assertFailsWith<ConflictException> {
-                        FaceMatchReviewGate.require(entries)
+                        gate.require(entries)
                     }
                     assertTrue(
                         exception.message!!.contains(unresolvedIds.toString()),
@@ -105,7 +106,7 @@ class FaceMatchReviewGatePropertyTest {
                 else -> {
                     // Every scored entry is either HIGH, or MEDIUM-and-confirmed; null scores are
                     // skipped entirely. The gate must accept with no exception thrown.
-                    FaceMatchReviewGate.require(entries)
+                    gate.require(entries)
                 }
             }
         }

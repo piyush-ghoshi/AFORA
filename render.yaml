@@ -29,10 +29,10 @@ services:
         sync: false   # Set manually in Render dashboard (secret)
 
       # ── CORS ───────────────────────────────────────────────────────────────
-      # Add your web-admin URL here once deployed, e.g.:
-      # https://afora-admin.netlify.app
+      # Set manually in Render dashboard to the deployed web-admin origin(s),
+      # e.g. https://afora-admin.vercel.app (comma-separated, no wildcards in prod).
       - key: CORS_ORIGINS
-        value: "https://your-admin-url.com,http://localhost:3000"
+        sync: false
 
       # ── Port (Render sets $PORT automatically) ────────────────────────────
       - key: PORT

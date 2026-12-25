@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -21,10 +22,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -42,7 +45,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.border
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.afora.android.ui.theme.CardBorder
@@ -101,26 +108,47 @@ fun AforaCard(
     }
 }
 
-/** Small pill used for statuses and tags. Always carries text so color is never the only signal. */
+/**
+ * Stitch UI status badge / chip (DESIGN.md).
+ * Height ~22-24dp, rounded 4dp, internal padding 2dp vertical, 8dp horizontal.
+ * Features a 6dp circular pip indicator dot and uppercase label in labelSmall font.
+ */
 @Composable
 fun StatusChip(
     text: String,
     containerColor: Color,
     contentColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showPip: Boolean = true
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(percent = 50),
-        color = containerColor
+        shape = RoundedCornerShape(4.dp),
+        color = containerColor,
+        border = BorderStroke(1.dp, contentColor.copy(alpha = 0.22f))
     ) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = contentColor
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            if (showPip) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .background(contentColor, CircleShape)
+                )
+            }
+            Text(
+                text = text.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = contentColor,
+                letterSpacing = 0.04.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -167,7 +195,7 @@ fun initialsOf(name: String): String =
         .joinToString("") { it.first().uppercase() }
         .ifEmpty { "?" }
 
-/** Circular initials avatar. */
+/** Circular initials avatar matching Stitch UI. */
 @Composable
 fun InitialsAvatar(
     name: String,
@@ -177,7 +205,8 @@ fun InitialsAvatar(
     Box(
         modifier = modifier
             .size(size)
-            .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+            .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+            .border(BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -190,9 +219,9 @@ fun InitialsAvatar(
 }
 
 /**
- * Portal header: small brand label, role title, and a tappable avatar that
- * opens the profile. (The design's notification bell is omitted until
- * notifications exist.)
+ * Portal header matching Stitch UI:
+ * Features safe-area statusBarsPadding, 1px bottom border, brand tag, role title,
+ * and a tappable profile avatar with ripple.
  */
 @Composable
 fun AforaTopBar(
@@ -201,33 +230,91 @@ fun AforaTopBar(
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(modifier = modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
         Row(
             modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "AFORA ACADEMIC",
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    letterSpacing = 0.05.sp
                 )
                 Text(
                     text = roleTitle,
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(44.dp)
                     .clickable(role = Role.Button, onClick = onProfileClick)
                     .semantics { contentDescription = "Open profile for $displayName" },
                 contentAlignment = Alignment.Center
             ) {
-                InitialsAvatar(name = displayName)
+                InitialsAvatar(name = displayName, size = 38.dp)
+            }
+        }
+    }
+}
+
+/**
+ * Sub-screen navigation bar matching Stitch UI:
+ * Features safe-area statusBarsPadding, 1px bottom border, back navigation icon, bold title, and optional actions.
+ */
+@Composable
+fun AforaSubScreenTopBar(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    actions: @Composable (RowScope.() -> Unit)? = null
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Row(
+            modifier = Modifier
+                .statusBarsPadding()
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 4.dp)
+            )
+            if (actions != null) {
+                actions()
             }
         }
     }
@@ -241,27 +328,40 @@ data class BottomBarItem(
     val onClick: () -> Unit
 )
 
-/** Bottom navigation matching the design: indigo when selected, slate otherwise. */
+/** Bottom navigation matching Stitch UI: 1px top border, navigationBarsPadding, and academic indigo highlight. */
 @Composable
 fun AforaBottomBar(items: List<BottomBarItem>, modifier: Modifier = Modifier) {
-    NavigationBar(
-        modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surface
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, CardBorder)
     ) {
-        items.forEach { item ->
-            NavigationBarItem(
-                selected = item.selected,
-                onClick = item.onClick,
-                icon = { Icon(item.icon, contentDescription = null) },
-                label = { Text(item.label, style = MaterialTheme.typography.labelSmall) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+        NavigationBar(
+            modifier = Modifier.navigationBarsPadding(),
+            containerColor = Color.Transparent,
+            tonalElevation = 0.dp
+        ) {
+            items.forEach { item ->
+                NavigationBarItem(
+                    selected = item.selected,
+                    onClick = item.onClick,
+                    icon = { Icon(item.icon, contentDescription = null) },
+                    label = { 
+                        Text(
+                            text = item.label, 
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (item.selected) FontWeight.Bold else FontWeight.Medium
+                        ) 
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 )
-            )
+            }
         }
     }
 }

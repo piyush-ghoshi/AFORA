@@ -262,7 +262,9 @@ fun NavGraphBuilder.mainNavGraph(
                 },
                 onNavigateToLeave = { navController.navigate(MainRoute.StudentLeave.route) },
                 onNavigateToLeaveReview = { navController.navigate(MainRoute.TeacherLeaveReview.route) },
-                onNavigateToFaceRegistration = { navController.navigate(MainRoute.FaceRegistration.route) }
+                onNavigateToFaceRegistration = { navController.navigate(MainRoute.FaceRegistration.route) },
+                onNavigateToAttendance = { navController.navigate(MainRoute.StudentAttendance.route) },
+                onAvatarGenderChange = viewModel::onAvatarGenderChange
             )
         }
     }

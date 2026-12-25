@@ -13,6 +13,7 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
+import kotlinx.coroutines.delay
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
@@ -38,6 +39,8 @@ class ApiClient(
     
     companion object {
         const val TAG = "ApiClient"
+        const val GET_MAX_RETRIES = 2
+        const val GET_INITIAL_BACKOFF_MS = 250L
     }
     
     private val json = Json {
@@ -164,18 +167,35 @@ class ApiClient(
     }
     
     /**
-     * GET request.
+     * GET request (idempotent). Retries up to [GET_MAX_RETRIES] times with
+     * exponential backoff on timeout or 5xx responses.
      */
     suspend inline fun <reified T> get(
         endpoint: String,
         params: Map<String, Any?> = emptyMap()
     ): Result<T> {
-        return safeApiCall {
-            httpClient.get(buildUrl(endpoint)) {
-                params.forEach { (key, value) ->
-                    value?.let { parameter(key, it.toString()) }
+        var attempt = 0
+        var backoffMs = GET_INITIAL_BACKOFF_MS
+        while (true) {
+            val result: Result<T> = safeApiCall {
+                httpClient.get(buildUrl(endpoint)) {
+                    params.forEach { (key, value) ->
+                        value?.let { parameter(key, it.toString()) }
+                    }
                 }
             }
+            val shouldRetry = attempt < GET_MAX_RETRIES && when (result) {
+                is Result.Error -> when (val err = result.error) {
+                    is AppError.ApiError -> err.code in 500..599
+                    is AppError.NetworkError -> err.message.contains("timeout", ignoreCase = true)
+                    else -> false
+                }
+                is Result.Success -> false
+            }
+            if (!shouldRetry) return result
+            delay(backoffMs)
+            attempt++
+            backoffMs *= 2
         }
     }
     

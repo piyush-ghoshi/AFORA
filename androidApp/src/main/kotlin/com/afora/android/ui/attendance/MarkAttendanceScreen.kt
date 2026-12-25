@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,8 +46,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.afora.android.ui.components.AforaCard
+import com.afora.android.ui.components.AforaSubScreenTopBar
 import com.afora.android.ui.components.ErrorBox
 import com.afora.android.ui.components.InfoBanner
 import com.afora.android.ui.components.LoadingBox
@@ -132,13 +135,9 @@ fun MarkAttendanceScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
-                title = { Text("Mark Attendance", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
+            AforaSubScreenTopBar(
+                title = "Mark Attendance",
+                onBack = onBack,
                 actions = {
                     if (onScanWithCamera != null && view != null && !view.isFinalized) {
                         IconButton(onClick = onScanWithCamera) {
@@ -204,7 +203,7 @@ private fun ActionBar(view: RosterView, onConfirm: () -> Unit, onStartSession: (
     if (!scheduled && !view.isActive) return
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, CardBorder)
     ) {
@@ -392,11 +391,30 @@ private fun CountsRow(present: Int, absent: Int, onLeave: Int, total: Int) {
         CountPill("Present", present, StatusPresentContainer, StatusPresent, Modifier.weight(1f))
         CountPill("Absent", absent, StatusAbsentContainer, StatusAbsent, Modifier.weight(1f))
         CountPill("Leave", onLeave, StatusLeaveContainer, StatusLeave, Modifier.weight(1f))
-        Text(
-            text = "$total Total",
-            style = MonoTextStyle,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Surface(
+            shape = RoundedCornerShape(4.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            border = BorderStroke(1.dp, CardBorder),
+            modifier = Modifier.weight(1f)
+        ) {
+            Column(
+                modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "TOTAL",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = total.toString(),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
     }
 }
 
@@ -410,14 +428,20 @@ private fun CountPill(
 ) {
     Surface(
         modifier = modifier.semantics { contentDescription = "$label: $value" },
-        shape = RoundedCornerShape(percent = 50),
-        color = container
+        shape = RoundedCornerShape(4.dp),
+        color = container,
+        border = BorderStroke(1.dp, content.copy(alpha = 0.25f))
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 6.dp, horizontal = 10.dp),
+            modifier = Modifier.padding(vertical = 6.dp, horizontal = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(text = label, style = MaterialTheme.typography.labelSmall, color = content)
+            Text(
+                text = label.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = content,
+                fontWeight = FontWeight.SemiBold
+            )
             Text(
                 text = value.toString(),
                 style = MaterialTheme.typography.titleSmall,
@@ -449,7 +473,7 @@ private fun AttendanceRowCard(
         Column(modifier = Modifier.padding(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -460,20 +484,37 @@ private fun AttendanceRowCard(
                     )
                     Text(
                         text = row.fullName,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    if (row.isCorrected) {
-                        Spacer(Modifier.height(2.dp))
-                        StatusChip(
-                            text = "Corrected",
-                            containerColor = StatusAbsentContainer,
-                            contentColor = StatusAbsent
-                        )
-                    }
                 }
-                StatusSelector(row = row, enabled = enabled, onStatusChange = onStatusChange)
+                if (row.isCorrected) {
+                    StatusChip(
+                        text = "Corrected",
+                        containerColor = StatusAbsentContainer,
+                        contentColor = StatusAbsent
+                    )
+                } else {
+                    val currentColors = when (row.selectedStatus) {
+                        AttendanceStatus.PRESENT -> StatusPresentContainer to StatusPresent
+                        AttendanceStatus.LATE -> StatusLateContainer to StatusLate
+                        AttendanceStatus.ABSENT -> StatusAbsentContainer to StatusAbsent
+                        AttendanceStatus.ON_LEAVE -> StatusLeaveContainer to StatusLeave
+                        AttendanceStatus.EXCUSED -> StatusNeutralContainer to StatusNeutral
+                    }
+                    StatusChip(
+                        text = row.selectedStatus.name.replace("_", " "),
+                        containerColor = currentColors.first,
+                        contentColor = currentColors.second
+                    )
+                }
             }
+            Spacer(Modifier.height(10.dp))
+            StatusSelector(row = row, enabled = enabled, onStatusChange = onStatusChange)
+
             if (row.suggestedStatus == AttendanceStatus.ON_LEAVE && row.leaveReason != null) {
                 Spacer(Modifier.height(8.dp))
                 InfoBanner(
@@ -487,14 +528,14 @@ private fun AttendanceRowCard(
     }
 }
 
-private data class Segment(val status: AttendanceStatus, val short: String, val full: String, val width: Int)
+private data class Segment(val status: AttendanceStatus, val short: String, val full: String, val weight: Float)
 
 private val SEGMENTS = listOf(
-    Segment(AttendanceStatus.PRESENT, "P", "Present", 36),
-    Segment(AttendanceStatus.LATE, "L", "Late", 36),
-    Segment(AttendanceStatus.ABSENT, "A", "Absent", 36),
-    Segment(AttendanceStatus.ON_LEAVE, "Lve", "On leave", 44),
-    Segment(AttendanceStatus.EXCUSED, "Exc", "Excused", 44)
+    Segment(AttendanceStatus.PRESENT, "P", "Present", 1f),
+    Segment(AttendanceStatus.LATE, "L", "Late", 1f),
+    Segment(AttendanceStatus.ABSENT, "A", "Absent", 1f),
+    Segment(AttendanceStatus.ON_LEAVE, "LVE", "On leave", 1.25f),
+    Segment(AttendanceStatus.EXCUSED, "EXC", "Excused", 1.25f)
 )
 
 private fun fillFor(status: AttendanceStatus): Color = when (status) {
@@ -506,7 +547,7 @@ private fun fillFor(status: AttendanceStatus): Color = when (status) {
 }
 
 /**
- * P / L / A / Lve / Exc segmented control. Each segment is a 48dp-tall radio
+ * P / L / A / LVE / EXC segmented control. Each segment is a 48dp-tall radio
  * target with a spoken label naming the student and the status (R12.19).
  */
 @Composable
@@ -516,16 +557,22 @@ private fun StatusSelector(
     onStatusChange: (AttendanceStatus) -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(4.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(1.dp, CardBorder),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Row(modifier = Modifier.padding(2.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
             SEGMENTS.forEach { segment ->
                 val selected = row.selectedStatus == segment.status
                 Box(
                     modifier = Modifier
-                        .width(segment.width.dp)
+                        .weight(segment.weight)
                         .height(44.dp)
                         .background(
                             color = if (selected) fillFor(segment.status) else Color.Transparent,

@@ -31,7 +31,8 @@ data class FaceConsentResponseDto(
  * rejected by `FaceProfileService` with `BadRequestException` (R2.6).
  */
 data class RegisterFaceProfileRequestDto(
-    val embeddings: List<List<Double>> = emptyList()
+    val embeddings: List<List<Double>> = emptyList(),
+    val modelId: String? = null
 )
 
 /**
@@ -72,7 +73,22 @@ data class EnrolledEmbeddingSetResponseDto(
     val entries: List<EnrolledEmbeddingEntryDto> = emptyList(),
     val highConfidenceThreshold: Double,
     val mediumConfidenceThreshold: Double,
-    val unmatchedFloorThreshold: Double
+    val unmatchedFloorThreshold: Double,
+    val modelId: String = "mobilefacenet-112-192-v1",
+    val ambiguityMargin: Double = 0.05,
+    val minConsistentFrames: Int = 3
+)
+
+/**
+ * Response for GET /api/face-profiles/me (STUDENT only).
+ * Reports profile status (`NONE`, `ACTIVE`, or `LEGACY`) and never returns any vector.
+ */
+data class FaceProfileStatusDto(
+    val status: String,
+    val consent: Boolean,
+    val embeddingCount: Int,
+    val registeredAt: LocalDateTime?,
+    val modelId: String?
 )
 
 /**

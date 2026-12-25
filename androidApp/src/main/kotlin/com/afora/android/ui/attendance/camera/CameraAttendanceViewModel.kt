@@ -10,6 +10,8 @@ import com.afora.shared.data.repository.AttendanceRepository
 import com.afora.shared.data.repository.FaceProfileRepository
 import com.afora.shared.domain.model.AttendanceStatus
 import com.afora.shared.domain.model.SessionStatus
+import com.afora.shared.face.FaceModelContract
+import com.afora.shared.face.MatchingPolicy
 import com.afora.shared.util.AppError
 import com.afora.shared.util.Result
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -115,10 +117,59 @@ class CameraAttendanceViewModel @Inject constructor(
         viewModelScope.launch {
             when (val result = faceProfileRepository.getEnrolledEmbeddingSet(classSectionId)) {
                 is Result.Success -> {
-                    if (result.data.entries.isEmpty()) {
+                    val data = result.data
+                    val contract = FaceModelContract.MOBILEFACENET_112_192_V1
+                    val modelMismatch = data.modelId != null && data.modelId != contract.modelId
+                    if (data.entries.isEmpty() || modelMismatch) {
                         _uiState.update { current ->
                             if (current is CameraAttendanceUiState.Ready) {
-                                current.copy(isScanning = false, shouldFallbackToManualMarking = true)
+                                current.copy(
+                                    isScanning = false,
+                                    shouldFallbackToManualMarking = true,
+                                    errorMessage = if (modelMismatch) {
+                                        "App update required for face recognition (model mismatch). Switching to manual marking."
+                                    } else {
+                                        current.errorMessage
+                                    }
+                                )
+                            } else {
+                                current
+                            }
+                        }
+                    } else {
+                        val policy = if (data.modelId != null &&
+                            data.ambiguityMargin != null &&
+                            data.minConsistentFrames != null
+                        ) {
+                            runCatching {
+                                MatchingPolicy(
+                                    highConfidence = data.highConfidenceThreshold,
+                                    mediumConfidence = data.mediumConfidenceThreshold,
+                                    unmatchedFloor = data.unmatchedFloorThreshold,
+                                    ambiguityMargin = data.ambiguityMargin!!,
+                                    minConsistentFrames = data.minConsistentFrames!!,
+                                    modelId = data.modelId!!
+                                )
+                            }.getOrNull()
+                        } else {
+                            null
+                        }
+                        val domainEmbeddings = data.entries.map { entry ->
+                            EnrolledEmbedding(
+                                studentId = entry.studentId,
+                                rollNumber = entry.rollNumber,
+                                fullName = entry.fullName,
+                                vectors = entry.embeddings.map { vector ->
+                                    FloatArray(vector.size) { i -> vector[i].toFloat() }
+                                }
+                            )
+                        }
+                        _uiState.update { current ->
+                            if (current is CameraAttendanceUiState.Ready) {
+                                current.copy(
+                                    enrolledEmbeddings = domainEmbeddings,
+                                    matchingPolicy = policy
+                                )
                             } else {
                                 current
                             }

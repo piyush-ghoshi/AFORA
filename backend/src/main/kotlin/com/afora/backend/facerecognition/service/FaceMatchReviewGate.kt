@@ -3,48 +3,40 @@ package com.afora.backend.facerecognition.service
 import com.afora.backend.attendance.dto.SubmittedAttendanceEntry
 import com.afora.backend.common.exception.BadRequestException
 import com.afora.backend.common.exception.ConflictException
+import com.afora.backend.facerecognition.config.FaceMatchingPolicy
+import org.springframework.stereotype.Component
 
 /**
- * Server-side enforcement of the Review_Queue gate, per design.md's Settled Decision B.
+ * Server-side enforcement of the Review_Queue gate driven by the configured
+ * [FaceMatchingPolicy] bean.
  *
- * This is a pure, stateless object: no persistence, no injected repositories. It depends
- * only on [FaceMatchingThresholds] for the three confidence boundaries, and reuses the
- * existing project-wide [BadRequestException]/[ConflictException] types.
- *
- * R8.5. Gated on `confidenceScore` being present, not on `request.method`, so a client
- * cannot bypass the gate by mislabeling the method (see design.md's rejected alternatives
- * for this decision). Entries with a null `confidenceScore` (manual marks, or a HIGH match
- * the teacher simply left as-is) are skipped entirely.
+ * Gated on `confidenceScore` being present, not on `request.method`, so a client
+ * cannot bypass the gate by mislabeling the method. Entries with a null
+ * `confidenceScore` (manual marks) are skipped entirely.
  */
-object FaceMatchReviewGate {
+@Component
+class FaceMatchReviewGate(
+    private val policy: FaceMatchingPolicy = FaceMatchingPolicy()
+) {
 
     /**
      * Recomputes each entry's Confidence_Band server-side from its `confidenceScore` and
      * enforces the Review_Queue gate:
-     * - `score >= HIGH_CONFIDENCE` passes untouched (R7.5).
-     * - `score >= MEDIUM_CONFIDENCE` and `!teacherConfirmed` collects into `unresolved`
-     *   (R8.1, R8.2).
-     * - A present score below `MEDIUM_CONFIDENCE` (i.e. below the matching floor while
-     *   still carrying a score) collects into `invalid` (R7.3, R9.3).
+     * - `score >= policy.highConfidence` passes untouched.
+     * - `score >= policy.mediumConfidence` and `!teacherConfirmed` collects into `unresolved`.
+     * - A present score below `policy.unmatchedFloor` (or `policy.mediumConfidence`) collects into `invalid`.
      * - A null `confidenceScore` is skipped entirely.
-     *
-     * Throws [BadRequestException] naming the offending student ids when `invalid` is
-     * non-empty, and [ConflictException] naming the offending student ids when
-     * `unresolved` is non-empty.
      */
-    fun require(
-        entries: List<SubmittedAttendanceEntry>,
-        thresholds: FaceMatchingThresholds = FaceMatchingThresholds
-    ) {
+    fun require(entries: List<SubmittedAttendanceEntry>) {
         val unresolved = mutableListOf<Long>()
         val invalid = mutableListOf<Long>()
         for (entry in entries) {
             val score = entry.confidenceScore ?: continue
             when {
-                score >= thresholds.HIGH_CONFIDENCE -> Unit // HIGH: no gate (R7.5)
-                score >= thresholds.MEDIUM_CONFIDENCE ->
-                    if (!entry.teacherConfirmed) unresolved += entry.studentId // R8.1-R8.2
-                else -> invalid += entry.studentId // below the floor must carry no score (R7.3, R9.3)
+                score >= policy.highConfidence -> Unit
+                score >= policy.mediumConfidence ->
+                    if (!entry.teacherConfirmed) unresolved += entry.studentId
+                else -> invalid += entry.studentId
             }
         }
         if (invalid.isNotEmpty()) throw BadRequestException(

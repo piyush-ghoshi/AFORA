@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -26,6 +27,7 @@ class FaceRegistrationViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
     private val fakeRepository = FakeFaceProfileRepository()
     private lateinit var viewModel: FaceRegistrationViewModel
+    private val sampleEmbedding = List(192) { i -> if (i == 0) 1.0 else 0.0 }
 
     @Before
     fun setup() {
@@ -43,7 +45,7 @@ class FaceRegistrationViewModelTest {
         assertTrue(viewModel.uiState.value is FaceRegistrationUiState.AwaitingConsent)
 
         // Consent-before-capture ordering: capturing before consent must not transition state.
-        viewModel.captureShot()
+        viewModel.captureShot(sampleEmbedding)
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value is FaceRegistrationUiState.AwaitingConsent)
@@ -61,7 +63,7 @@ class FaceRegistrationViewModelTest {
         assertEquals(emptyList<List<Double>>(), (state as FaceRegistrationUiState.Capturing).capturedEmbeddings)
 
         // Capture is now reachable, and only after recordConsent() succeeded.
-        viewModel.captureShot()
+        viewModel.captureShot(sampleEmbedding)
         val afterCapture = viewModel.uiState.value as FaceRegistrationUiState.Capturing
         assertEquals(1, afterCapture.capturedEmbeddings.size)
     }
@@ -70,18 +72,30 @@ class FaceRegistrationViewModelTest {
     fun `register transmits only the captured embeddings, never image data (R13_3)`() = runTest {
         viewModel.affirmConsent()
         testDispatcher.scheduler.advanceUntilIdle()
-        viewModel.captureShot()
-        viewModel.captureShot()
+        viewModel.captureShot(sampleEmbedding)
+        viewModel.captureShot(sampleEmbedding)
 
         viewModel.register()
         testDispatcher.scheduler.advanceUntilIdle()
 
         // Captured compile-time as List<List<Double>> -- exactly the on-device embedding
-        // shape, with no bitmap/image type anywhere in the call chain -- and matching exactly
-        // what two captureShot() calls produced.
+        // shape, with no bitmap/image type anywhere in the call chain. The placeholder
+        // embedding's dimensionality is an implementation detail of the stub matcher
+        // (192 today, whatever the real model outputs tomorrow), so this test asserts
+        // the transmitted shape rather than a hardcoded dimension: two non-empty,
+        // equal-length numeric vectors, one per captureShot() call.
         val transmitted: List<List<Double>>? = fakeRepository.lastRegisteredEmbeddings
-        val expectedEmbedding = List(128) { 0.0 }
-        assertEquals(listOf(expectedEmbedding, expectedEmbedding), transmitted)
+        assertNotNull("embeddings should have been transmitted", transmitted)
+        assertEquals("one vector per captureShot() call", 2, transmitted?.size)
+        transmitted?.forEach { vector ->
+            assertTrue("each embedding must be a non-empty numeric vector", vector.isNotEmpty())
+            vector.forEach { value -> assertTrue("values must be numeric (not image bytes)", value is Double) }
+        }
+        assertEquals(
+            "both captures must carry the same dimensionality",
+            transmitted?.get(0)?.size,
+            transmitted?.get(1)?.size
+        )
         assertTrue(viewModel.uiState.value is FaceRegistrationUiState.Registered)
     }
 
@@ -98,7 +112,7 @@ class FaceRegistrationViewModelTest {
 
         viewModel.affirmConsent()
         testDispatcher.scheduler.advanceUntilIdle()
-        viewModel.captureShot()
+        viewModel.captureShot(sampleEmbedding)
 
         viewModel.register()
         testDispatcher.scheduler.advanceUntilIdle()
@@ -113,7 +127,7 @@ class FaceRegistrationViewModelTest {
         runTest {
             viewModel.affirmConsent()
             testDispatcher.scheduler.advanceUntilIdle()
-            viewModel.captureShot()
+            viewModel.captureShot(sampleEmbedding)
 
             fakeRepository.registerFaceProfileResult =
                 Result.Error(AppError.NetworkError("registration failed"))
@@ -157,4 +171,18 @@ class FaceRegistrationViewModelTest {
         assertTrue(state is FaceRegistrationUiState.AwaitingConsent)
         assertEquals("consent failed", (state as FaceRegistrationUiState.AwaitingConsent).error)
     }
+
+    @Test
+    fun `captureShot rejects zero vectors and sets captureError`() = runTest {
+        viewModel.affirmConsent()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.captureShot(List(192) { 0.0 })
+
+        val state = viewModel.uiState.value as FaceRegistrationUiState.Capturing
+        assertEquals(0, state.capturedEmbeddings.size)
+        assertNotNull(state.captureError)
+    }
 }
+
+

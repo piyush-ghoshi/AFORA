@@ -10,4 +10,6 @@ import org.springframework.stereotype.Repository
  * inherited O(1) operations backing R2.4/R2.5/R2.7.
  */
 @Repository
-interface FaceProfileRepository : JpaRepository<FaceProfile, Long>
+interface FaceProfileRepository : JpaRepository<FaceProfile, Long> {
+    fun findAllByStudentIdInAndModelId(studentIds: Collection<Long>, modelId: String): List<FaceProfile>
+}

@@ -25,6 +25,9 @@ data class FaceProfile(
     @Column(nullable = false)
     val dimensions: Int = 0,
 
+    @Column(name = "model_id", nullable = false, length = 64)
+    val modelId: String = "legacy",
+
     @Column(name = "registered_at", nullable = false)
     val registeredAt: LocalDateTime = LocalDateTime.now(),
 

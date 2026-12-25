@@ -9,6 +9,7 @@ import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import com.afora.android.BuildConfig
 import com.afora.android.MainActivity
 import com.afora.android.R
 import com.google.firebase.auth.FirebaseAuth
@@ -40,7 +41,8 @@ class AforaFirebaseMessagingService : FirebaseMessagingService() {
                     val idTokenResult = currentUser.getIdToken(false).await()
                     val idToken = idTokenResult.token ?: return@launch
 
-                    val url = URL("http://localhost:8080/api/notifications/fcm-token")
+                    val baseUrl = BuildConfig.API_BASE_URL.trimEnd('/')
+                    val url = URL("$baseUrl/api/notifications/fcm-token")
                     val conn = (url.openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"
                         setRequestProperty("Content-Type", "application/json")

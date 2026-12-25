@@ -85,7 +85,7 @@ import kotlin.test.assertTrue
  * Feature: attendance-marking
  * Validates: Requirements 8.5, 9.6
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@SpringBootTest
 @ActiveProfiles("test")
 @Transactional
 class AttendanceConfirmationFaceGateOrderingTest {
@@ -469,3 +469,4 @@ class AttendanceConfirmationFaceGateOrderingTest {
         assertTrue(submission.isEmpty, "no submission record should be stored after gate rejection")
     }
 }
+

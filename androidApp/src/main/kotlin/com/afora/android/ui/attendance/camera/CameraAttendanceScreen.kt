@@ -28,8 +28,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -256,15 +258,31 @@ private fun CameraScannerContent(
         cameraControl?.cameraControl?.enableTorch(state.isTorchOn)
     }
 
-    val analyzer = remember {
+    val context = LocalContext.current
+    val faceMatcher = remember(context) {
+        dagger.hilt.android.EntryPointAccessors.fromApplication(
+            context.applicationContext,
+            com.afora.android.di.FaceEntryPoint::class.java
+        ).faceMatcher()
+    }
+    val analyzer = remember(faceMatcher) {
         FaceDetectionAnalyzer(
             enrolledStudents = state.enrolledStudents,
+            matcher = faceMatcher,
             onDetections = onFaceDetections
         )
     }
 
     LaunchedEffect(state.enrolledStudents) {
         analyzer.updateRoster(state.enrolledStudents)
+    }
+
+    LaunchedEffect(state.enrolledEmbeddings) {
+        analyzer.updateEnrolledEmbeddings(state.enrolledEmbeddings)
+    }
+
+    LaunchedEffect(state.matchingPolicy) {
+        state.matchingPolicy?.let { faceMatcher.updatePolicy(it) }
     }
 
     Box(
@@ -323,6 +341,7 @@ private fun CameraScannerContent(
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .background(Color(0xCC0F172A))
+                .statusBarsPadding()
                 .padding(16.dp)
         ) {
             Row(
@@ -416,6 +435,7 @@ private fun CameraScannerContent(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .background(Color(0xCC0F172A))
+                .navigationBarsPadding()
                 .padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -561,6 +581,7 @@ private fun CameraAttendanceReviewSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {

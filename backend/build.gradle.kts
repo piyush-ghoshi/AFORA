@@ -71,3 +71,9 @@ tasks.withType<Test> {
 tasks.withType<org.springframework.boot.gradle.tasks.run.BootRun> {
     jvmArgs("-Djava.net.preferIPv4Stack=true")
 }
+
+// Never package local Firebase credentials or secret overlays into the production JAR
+tasks.named<org.springframework.boot.gradle.tasks.bundling.BootJar>("bootJar") {
+    exclude("firebase-service-account.json")
+    exclude("application-secrets.yml")
+}

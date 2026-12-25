@@ -86,7 +86,14 @@ class AdminAcademicService(
                 batch = st.batch,
                 hasFaceProfile = profile != null,
                 faceDimensions = profile?.dimensions,
-                embeddingCount = embeddingCounts[sid] ?: 0
+                embeddingCount = embeddingCounts[sid] ?: 0,
+                faceStatus = when {
+                    profile == null -> "NONE"
+                    profile.modelId == com.afora.backend.facerecognition.config.FaceModelProperties.DEFAULT_MODEL_ID -> "ACTIVE"
+                    else -> "LEGACY"
+                },
+                faceModelId = profile?.modelId,
+                faceRegisteredAt = profile?.registeredAt?.toString()
             )
         }
     }

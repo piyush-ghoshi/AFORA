@@ -1,5 +1,6 @@
 package com.afora.backend.common.config
 
+import com.afora.backend.common.security.AdminAuthorizationManager
 import com.afora.backend.common.security.FirebaseAuthenticationFilter
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -29,7 +30,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @EnableWebSecurity
 @EnableMethodSecurity(prePostEnabled = true)
 class SecurityConfig(
-    private val firebaseAuthenticationFilter: FirebaseAuthenticationFilter
+    private val firebaseAuthenticationFilter: FirebaseAuthenticationFilter,
+    private val adminAuthorizationManager: AdminAuthorizationManager
 ) {
 
     @Bean
@@ -62,12 +64,11 @@ class SecurityConfig(
                         "/health",
                         "/api/health",
                         "/actuator/**",
-                        "/error",
-                        "/v3/api-docs/**",
-                        "/swagger-ui/**",
-                        "/swagger-ui.html",
-                        "/admin/**"
+                        "/error"
                     ).permitAll()
+
+                    // Admin endpoints require an active ADMIN user in the database
+                    .requestMatchers("/admin/**").access(adminAuthorizationManager)
                     
 
                     // All other endpoints require authentication

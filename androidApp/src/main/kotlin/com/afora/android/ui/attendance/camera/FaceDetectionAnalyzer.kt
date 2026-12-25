@@ -64,12 +64,20 @@ class FaceDetectionAnalyzer(
         }
 
         val rotationDegrees = imageProxy.imageInfo.rotationDegrees
-        val inputImage = InputImage.fromMediaImage(mediaImage, rotationDegrees)
+        val bitmap = try {
+            imageProxy.toBitmap()
+        } catch (e: Exception) {
+            null
+        }
 
-        // Dimensions of image taking rotation into account
-        val isRotated = rotationDegrees == 90 || rotationDegrees == 270
-        val imageWidth = if (isRotated) imageProxy.height.toFloat() else imageProxy.width.toFloat()
-        val imageHeight = if (isRotated) imageProxy.width.toFloat() else imageProxy.height.toFloat()
+        val inputImage = if (bitmap != null) {
+            InputImage.fromBitmap(bitmap, rotationDegrees)
+        } else {
+            InputImage.fromMediaImage(mediaImage, rotationDegrees)
+        }
+
+        val imageWidth = inputImage.width.toFloat()
+        val imageHeight = inputImage.height.toFloat()
 
         detector.process(inputImage)
             .addOnSuccessListener { faces ->
