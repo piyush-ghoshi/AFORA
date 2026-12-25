@@ -96,3 +96,12 @@ data class EnrolledEmbeddingEntry(
     val fullName: String,
     val embeddings: List<List<Double>> = emptyList()
 )
+
+@Serializable
+data class FaceProfileStatusResponse(
+    val status: String = "NONE",
+    val consent: Boolean = false,
+    val embeddingCount: Int = 0,
+    val registeredAt: String? = null,
+    val modelId: String? = null
+)

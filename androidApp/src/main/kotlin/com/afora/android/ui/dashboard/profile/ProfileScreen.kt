@@ -413,7 +413,11 @@ private fun ReadyContent(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = if (uiState.hasFaceProfile) "Profile active & verified" else "Biometrics not enrolled yet",
+                                    text = when (uiState.faceStatus) {
+                                        "ACTIVE" -> "Profile active & verified"
+                                        "LEGACY" -> "Legacy profile — re-enrolment required"
+                                        else -> "Biometrics not enrolled yet"
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -423,7 +427,11 @@ private fun ReadyContent(
                         }
                         Spacer(Modifier.width(8.dp))
                         StatusChip(
-                            text = if (uiState.hasFaceProfile) "Enrolled" else "Pending",
+                            text = when (uiState.faceStatus) {
+                                "ACTIVE" -> "Enrolled"
+                                "LEGACY" -> "Re-enrol"
+                                else -> "Pending"
+                            },
                             containerColor = if (uiState.hasFaceProfile) StatusPresentContainer else MaterialTheme.colorScheme.errorContainer,
                             contentColor = if (uiState.hasFaceProfile) StatusPresent else MaterialTheme.colorScheme.onErrorContainer
                         )

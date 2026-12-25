@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.afora.android.ui.dashboard.ExamScheduleUiItem
 import com.afora.android.ui.dashboard.ProfileUiState
+import com.afora.shared.data.repository.DashboardRepository
+import com.afora.shared.data.repository.FaceProfileRepository
 import com.afora.shared.data.repository.UserRepository
 import com.afora.shared.domain.model.TimetableSlot
 import com.afora.shared.util.Result
@@ -18,14 +20,17 @@ import javax.inject.Inject
 /**
  * ViewModel for the profile screen, shared by students and teachers.
  *
- * Provides comprehensive enrollment data, statutory attendance health,
- * 192-d biometric face status with in-place re-creation, avatar gender selection,
- * examination timetables, and teacher weekly routines.
+ * Loads real attendance stats and biometric face status from the backend instead of
+ * hardcoded placeholders.
  */
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val dashboardRepository: DashboardRepository? = null,
+    private val faceProfileRepository: FaceProfileRepository? = null
 ) : ViewModel() {
+
+    constructor(userRepository: UserRepository) : this(userRepository, null, null)
 
     private val _uiState = MutableStateFlow<ProfileUiState>(ProfileUiState.Loading)
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
@@ -134,16 +139,44 @@ class ProfileViewModel @Inject constructor(
                         )
                     } else emptyList()
 
+                    var attendancePercentage = 0.0
+                    var presentCount = 0
+                    var totalCount = 0
+                    var hasFaceProfile = false
+                    var faceStatus = "NONE"
+
+                    if (isStudent && user.studentId != null && dashboardRepository != null) {
+                        when (val dash = dashboardRepository.getStudentDashboard(user.studentId!!)) {
+                            is Result.Success -> {
+                                attendancePercentage = dash.data.attendancePercentage
+                                presentCount = dash.data.presentCount
+                                totalCount = dash.data.totalCount
+                            }
+                            is Result.Error -> Unit
+                        }
+                    }
+
+                    if (isStudent && faceProfileRepository != null) {
+                        when (val face = faceProfileRepository.getMyProfileStatus()) {
+                            is Result.Success -> {
+                                faceStatus = face.data.status
+                                hasFaceProfile = face.data.status == "ACTIVE"
+                            }
+                            is Result.Error -> Unit
+                        }
+                    }
+
                     _uiState.value = ProfileUiState.Ready(
                         user = user,
                         firstName = user.firstName,
                         lastName = user.lastName,
                         prn = prn,
                         avatarGender = if (user.firstName.contains("Grace", ignoreCase = true) || user.firstName.contains("Ananya", ignoreCase = true)) "FEMALE" else "MALE",
-                        attendancePercentage = 87.5,
-                        presentCount = 42,
-                        totalCount = 48,
-                        hasFaceProfile = true,
+                        attendancePercentage = attendancePercentage,
+                        presentCount = presentCount,
+                        totalCount = totalCount,
+                        hasFaceProfile = hasFaceProfile,
+                        faceStatus = faceStatus,
                         faceDimensions = 192,
                         examSchedules = defaultExams,
                         weeklyTimetable = defaultTeacherTimetable

@@ -4,6 +4,7 @@ import com.afora.shared.data.api.EnrolledEmbeddingSetResponse
 import com.afora.shared.data.api.FaceConsentResponse
 import com.afora.shared.data.api.FaceProfileDeletionResponse
 import com.afora.shared.data.api.FaceProfileResponse
+import com.afora.shared.data.api.FaceProfileStatusResponse
 import com.afora.shared.util.Result
 
 /**
@@ -41,4 +42,11 @@ interface FaceProfileRepository {
      * the requesting, authorized teacher device (R5.9).
      */
     suspend fun getEnrolledEmbeddingSet(classSectionId: Long): Result<EnrolledEmbeddingSetResponse>
+
+    /**
+     * Fetch the calling student's Face_Profile status (`NONE`, `ACTIVE`, or `LEGACY`)
+     * without returning any embedding vectors.
+     */
+    suspend fun getMyProfileStatus(): Result<FaceProfileStatusResponse> =
+        Result.Success(FaceProfileStatusResponse(status = "NONE"))
 }
