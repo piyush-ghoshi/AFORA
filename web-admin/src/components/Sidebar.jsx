@@ -8,127 +8,162 @@ import {
   Calendar,
   FileText,
   Bell,
-  Sparkles,
+  CalendarPlus,
   ExternalLink,
-  ShieldCheck
+  ShieldCheck,
+  LogOut,
+  X
 } from 'lucide-react';
 
 export default function Sidebar({
   currentTab,
   setCurrentTab,
   isConnected,
-  onOpenGenerateModal
+  onOpenGenerateModal,
+  onSignOut,
+  isOpen = false,
+  onClose = () => {}
 }) {
   const navSections = [
     {
-      group: 'Academic Administration',
+      group: 'Academic Operations',
       items: [
         { id: 'overview', label: 'Executive Overview', icon: LayoutDashboard },
         { id: 'hierarchy', label: 'Academic Topology', icon: Layers },
-        { id: 'classes', label: 'Class Sections Studio', icon: BookOpen },
-        { id: 'timetable', label: 'Multi-Dim Timetable', icon: Calendar },
+        { id: 'classes', label: 'Class Sections', icon: BookOpen },
+        { id: 'timetable', label: 'Weekly Timetable', icon: Calendar },
       ]
     },
     {
       group: 'Master Registries',
       items: [
         { id: 'teachers', label: 'Faculty & Workload', icon: GraduationCap },
-        { id: 'students', label: 'Students Master & Face', icon: Users },
+        { id: 'students', label: 'Students & Biometrics', icon: Users },
       ]
     },
     {
-      group: 'Examinations & Alerts',
+      group: 'Examinations & Notices',
       items: [
-        { id: 'exams', label: 'Examination Timetable', icon: FileText },
-        { id: 'notifications', label: 'Notice Board & Alerts', icon: Bell },
+        { id: 'exams', label: 'Exam Timetable', icon: FileText },
+        { id: 'notifications', label: 'Notice Board', icon: Bell },
       ]
     }
   ];
 
+  const handleSelectTab = (tabId) => {
+    setCurrentTab(tabId);
+    onClose();
+  };
+
   return (
-    <aside className="sidebar">
-      {/* Brand Header */}
-      <div className="sidebar-header">
-        <div className="brand-badge">AF</div>
-        <div>
-          <div className="brand-title">AFORA Admin</div>
-          <div className="brand-subtitle">Academic Operating System</div>
-        </div>
-      </div>
-
-      {/* Navigation Groups */}
-      <nav className="sidebar-nav" style={{ overflowY: 'auto' }}>
-        {navSections.map((section, sIdx) => (
-          <div key={sIdx} style={{ marginBottom: '16px' }}>
-            <div
-              style={{
-                fontSize: '0.68rem',
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                color: 'var(--text-muted)',
-                letterSpacing: '0.06em',
-                padding: '4px 12px 6px',
-              }}
-            >
-              {section.group}
+    <>
+      <div className={`sidebar-backdrop ${isOpen ? 'open' : ''}`} onClick={onClose} />
+      <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
+        <div className="sidebar-header">
+          <div className="brand-group">
+            <div className="brand-badge">AF</div>
+            <div>
+              <div className="brand-title">AFORA Registrar</div>
+              <div className="brand-subtitle">Academic ERP Portal</div>
             </div>
-
-            {section.items.map((item) => {
-              const Icon = item.icon;
-              const isActive = currentTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  className={`nav-item ${isActive ? 'active' : ''}`}
-                  onClick={() => setCurrentTab(item.id)}
-                >
-                  <Icon size={18} />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
           </div>
-        ))}
-
-        <div style={{ margin: '14px 0', borderTop: '1px solid var(--border-subtle)' }} />
-
-        {/* Quick Action Button in Sidebar */}
-        <button
-          className="btn btn-primary"
-          style={{ width: '100%', justifyContent: 'center', fontSize: '0.85rem' }}
-          onClick={onOpenGenerateModal}
-        >
-          <Sparkles size={16} />
-          <span>Generate Sessions</span>
-        </button>
-
-        {/* Swagger REST Docs */}
-        <a
-          href="/api/swagger-ui/index.html"
-          target="_blank"
-          rel="noreferrer"
-          className="nav-item"
-          style={{ marginTop: '14px', textDecoration: 'none' }}
-        >
-          <ExternalLink size={16} />
-          <span>REST API Documentation</span>
-        </a>
-      </nav>
-
-      {/* System Status Footer */}
-      <div className="sidebar-footer">
-        <div className="system-status">
-          <div
-            className="status-dot"
-            style={{
-              backgroundColor: isConnected ? 'var(--success)' : 'var(--danger)',
-              boxShadow: isConnected ? '0 0 8px var(--success)' : '0 0 8px var(--danger)',
-            }}
-          />
-          <span>{isConnected ? 'Backend Live' : 'Connecting to API...'}</span>
+          <button className="sidebar-close-btn" onClick={onClose} aria-label="Close navigation">
+            <X size={18} />
+          </button>
         </div>
-        <ShieldCheck size={18} color="var(--primary-500)" />
-      </div>
-    </aside>
+
+        <nav className="sidebar-nav">
+          {navSections.map((section, sIdx) => (
+            <div key={sIdx} style={{ marginBottom: '12px' }}>
+              <div
+                style={{
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  color: 'var(--text-muted)',
+                  letterSpacing: '0.07em',
+                  padding: '6px 10px 4px',
+                }}
+              >
+                {section.group}
+              </div>
+
+              {section.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = currentTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    className={`nav-item ${isActive ? 'active' : ''}`}
+                    onClick={() => handleSelectTab(item.id)}
+                  >
+                    <Icon size={17} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+
+          <div style={{ margin: '10px 0', borderTop: '1px solid var(--border-subtle)' }} />
+
+          <button
+            className="btn btn-primary"
+            style={{ width: '100%', justifyContent: 'center', fontSize: '0.84rem' }}
+            onClick={() => {
+              onClose();
+              onOpenGenerateModal();
+            }}
+          >
+            <CalendarPlus size={16} />
+            <span>Generate Sessions</span>
+          </button>
+
+          <a
+            href="/api/swagger-ui/index.html"
+            target="_blank"
+            rel="noreferrer"
+            className="nav-item"
+            style={{ marginTop: '8px', textDecoration: 'none' }}
+          >
+            <ExternalLink size={16} />
+            <span>API Reference</span>
+          </a>
+        </nav>
+
+        <div className="sidebar-footer">
+          <div className="system-status">
+            <div
+              className="status-dot"
+              style={{
+                backgroundColor: isConnected ? 'var(--success)' : 'var(--danger)',
+              }}
+            />
+            <span>{isConnected ? 'API Connected' : 'Reconnecting...'}</span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <ShieldCheck size={16} color="var(--primary-500)" title="Admin Authenticated" />
+            {onSignOut && (
+              <button
+                onClick={onSignOut}
+                title="Sign out"
+                style={{
+                  background: 'transparent',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-secondary)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: '4px 6px',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                }}
+              >
+                <LogOut size={14} />
+              </button>
+            )}
+          </div>
+        </div>
+      </aside>
+    </>
   );
 }

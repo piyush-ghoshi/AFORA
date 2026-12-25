@@ -12,7 +12,7 @@ import TimetableView from './components/TimetableView';
 import ExamTimetableView from './components/ExamTimetableView';
 import NotificationsView from './components/NotificationsView';
 import GenerateSessionsModal from './components/GenerateSessionsModal';
-import { RefreshCw, CheckCircle, AlertTriangle, Layers } from 'lucide-react';
+import { RefreshCw, CheckCircle, AlertTriangle, Sun, Moon, Menu } from 'lucide-react';
 
 export default function App() {
   const [authSession, setAuthSession] = useState(() => getSession());
@@ -20,6 +20,19 @@ export default function App() {
   const [isConnected, setIsConnected] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [theme, setTheme] = useState(() => {
+    const saved = localStorage.getItem('afora_admin_theme');
+    if (saved === 'light' || saved === 'dark') return saved;
+    return 'light';
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('afora_admin_theme', theme);
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
 
   // Core Institutional & Master Data
   const [programs, setPrograms] = useState([]);
@@ -309,25 +322,48 @@ export default function App() {
         }}
         isConnected={isConnected}
         onOpenGenerateModal={() => setIsGenerateModalOpen(true)}
+        onSignOut={() => {
+          signOutAdmin();
+          setAuthSession(null);
+        }}
+        isOpen={mobileNavOpen}
+        onClose={() => setMobileNavOpen(false)}
       />
 
       {/* Main Content Area */}
       <main className="main-content">
         {/* Header Bar */}
         <header className="content-header">
-          <div>
-            <h1 className="header-title">{pageInfo.title}</h1>
-            <p className="header-subtitle">{pageInfo.subtitle}</p>
+          <div className="header-left">
+            <button
+              className="mobile-menu-btn"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open navigation"
+            >
+              <Menu size={20} />
+            </button>
+            <div>
+              <h1 className="header-title">{pageInfo.title}</h1>
+              <p className="header-subtitle">{pageInfo.subtitle}</p>
+            </div>
           </div>
 
           <div className="header-actions">
+            <button
+              className="btn btn-secondary btn-icon"
+              onClick={toggleTheme}
+              title={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+              aria-label={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+            >
+              {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+            </button>
             <button
               className="btn btn-secondary"
               onClick={handleRefresh}
               disabled={refreshing}
             >
-              <RefreshCw size={16} className={refreshing ? 'spin' : ''} />
-              <span>{refreshing ? 'Refreshing...' : 'Sync Data'}</span>
+              <RefreshCw size={15} className={refreshing ? 'spin' : ''} />
+              <span>{refreshing ? 'Syncing...' : 'Sync Data'}</span>
             </button>
           </div>
         </header>

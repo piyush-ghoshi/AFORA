@@ -3,18 +3,15 @@ import {
   BookOpen,
   Users,
   Calendar,
-  Sparkles,
-  Award,
+  CalendarPlus,
   ArrowRight,
   ShieldCheck,
-  CheckCircle2,
-  Clock,
   GraduationCap,
   FileText,
   Bell,
-  Layers,
-  AlertTriangle,
-  UserPlus
+  Building2,
+  UserCheck,
+  Layers
 } from 'lucide-react';
 
 export default function Overview({
@@ -32,297 +29,262 @@ export default function Overview({
   const totalStudents = students.length;
   const totalSlots = timetableSlots.length;
   const totalExams = (examSchedules || []).length;
+  const totalNotices = (notifications || []).length;
   const enrolledFaces = students.filter(s => s.hasFaceProfile).length;
   const studentsWithRecords = students.filter(s => (s.totalSessions ?? 0) > 0);
   const compliantCount = studentsWithRecords.filter(s => (s.attendancePercentage ?? 0) >= 75).length;
   const debarredCount = studentsWithRecords.length - compliantCount;
   const facePct = Math.round((enrolledFaces / (totalStudents || 1)) * 100);
 
+  // Compute live departmental summary from real teachers, students, and sections
+  const deptNames = Array.from(
+    new Set([
+      ...teachers.map(t => t.department).filter(Boolean),
+      ...students.map(s => s.department).filter(Boolean)
+    ])
+  ).sort();
+
+  const deptRows = deptNames.map(dept => {
+    const deptTeachers = teachers.filter(t => t.department === dept);
+    const deptStudents = students.filter(s => s.department === dept);
+    const deptFaces = deptStudents.filter(s => s.hasFaceProfile).length;
+    const deptSections = classSections.filter(cs =>
+      deptTeachers.some(t => t.id === cs.teacherId)
+    );
+    return {
+      dept,
+      facultyCount: deptTeachers.length,
+      studentCount: deptStudents.length,
+      sectionCount: deptSections.length,
+      faceCount: deptFaces
+    };
+  });
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
-      {/* Top Welcome Banner */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {/* Institutional Header Strip */}
       <div
+        className="card"
         style={{
-          background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.2) 0%, rgba(139, 92, 246, 0.15) 50%, rgba(236, 72, 153, 0.1) 100%)',
-          border: '1px solid rgba(99, 102, 241, 0.35)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '28px 32px',
+          borderLeft: '4px solid var(--primary-500)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: '20px'
+          gap: '16px'
         }}
       >
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span className="badge badge-primary">Academic Year 2026-2027</span>
-            <span className="badge badge-success">Autumn Semester</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span className="badge badge-primary">Academic Year 2026–2027</span>
+            <span className="badge badge-success">Autumn 2026 Term</span>
+            <span className="badge badge-secondary">Registrar Office</span>
           </div>
-          <h2 style={{ fontSize: '1.65rem', margin: '8px 0 4px', fontWeight: 800 }}>
-            AFORA Academic & Smart Attendance Command Center
+          <h2 style={{ fontSize: '1.3rem', marginTop: '8px', fontWeight: 700 }}>
+            Office of Academic Affairs & Attendance Registry
           </h2>
-          <p style={{ color: 'var(--text-secondary)', maxWidth: '700px', fontSize: '0.92rem' }}>
-            Multi-dimensional institutional operations: College topology, faculty workloads, independent student biometrics (192-d MobileFaceNet), recurring lecture matrices, and examination timetables.
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.86rem', marginTop: '2px', maxWidth: '680px' }}>
+            Centralized administration for faculty workload, class sections, weekly timetables, student enrollment, and verified biometric records.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button className="btn btn-secondary" onClick={() => onNavigateTab('classes')}>
+            <BookOpen size={15} />
+            <span>Class Sections</span>
+          </button>
+          <button className="btn btn-secondary" onClick={() => onNavigateTab('timetable')}>
+            <Calendar size={15} />
+            <span>Timetable</span>
+          </button>
           <button className="btn btn-secondary" onClick={() => onNavigateTab('students')}>
-            <Users size={16} />
-            <span>Manage Students</span>
+            <UserCheck size={15} />
+            <span>Batch Enroll</span>
           </button>
           <button className="btn btn-primary" onClick={onOpenGenerateModal}>
-            <Sparkles size={16} />
+            <CalendarPlus size={15} />
             <span>Generate Sessions</span>
           </button>
         </div>
       </div>
 
-      {/* 6-Card High-Level KPI Matrix */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '18px' }}>
-        {/* KPI 1: Students & Biometrics */}
-        <div
-          className="card clickable"
-          onClick={() => onNavigateTab('students')}
-          style={{ padding: '22px', background: 'var(--bg-surface)' }}
-        >
+      {/* 6-Card Operational KPI Matrix */}
+      <div className="grid-kpi-3">
+        <div className="card clickable" onClick={() => onNavigateTab('students')}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
-              Independent Students
-            </div>
-            <Users size={20} color="var(--primary-500)" />
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
+              Enrolled Students
+            </span>
+            <Users size={18} color="var(--primary-500)" />
           </div>
-          <div style={{ fontSize: '2rem', fontWeight: 800, marginTop: '8px', color: 'var(--text-primary)' }}>
-            {totalStudents}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
-            <div style={{ flex: 1, background: 'var(--bg-surface-elevated)', height: '6px', borderRadius: '3px', overflow: 'hidden' }}>
+          <div style={{ fontSize: '1.9rem', fontWeight: 700, marginTop: '6px' }}>{totalStudents}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px' }}>
+            <div style={{ flex: 1, background: 'var(--bg-surface-hover)', height: '6px', borderRadius: '3px', overflow: 'hidden' }}>
               <div style={{ width: `${facePct}%`, background: 'var(--success)', height: '100%' }} />
             </div>
-            <span style={{ fontSize: '0.75rem', color: 'var(--success)', fontWeight: 600 }}>{facePct}% Enrolled</span>
-          </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '8px' }}>
-            {enrolledFaces} active 192-d biometric face vectors
-          </div>
-        </div>
-
-        {/* KPI 2: Faculty Instructors */}
-        <div
-          className="card clickable"
-          onClick={() => onNavigateTab('teachers')}
-          style={{ padding: '22px', background: 'var(--bg-surface)' }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
-              Faculty Members
-            </div>
-            <GraduationCap size={20} color="#8b5cf6" />
-          </div>
-          <div style={{ fontSize: '2rem', fontWeight: 800, marginTop: '8px', color: 'var(--text-primary)' }}>
-            {totalTeachers}
-          </div>
-          <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '6px' }}>
-            With departmental assignments & workload metrics
-          </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '8px' }}>
-            Departments: Computer Science, Mathematics, Physics
+            <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+              {enrolledFaces} / {totalStudents} Biometric ({facePct}%)
+            </span>
           </div>
         </div>
 
-        {/* KPI 3: Statutory Attendance Health */}
-        <div
-          className="card"
-          style={{ padding: '22px', background: 'var(--bg-surface)' }}
-        >
+        <div className="card clickable" onClick={() => onNavigateTab('teachers')}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
-              Statutory Attendance (&gt;= 75%)
-            </div>
-            <CheckCircle2 size={20} color={debarredCount > 0 ? 'var(--warning)' : 'var(--success)'} />
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
+              Faculty Registry
+            </span>
+            <GraduationCap size={18} color="var(--primary-500)" />
           </div>
-          <div style={{ fontSize: '2rem', fontWeight: 800, marginTop: '8px', color: 'var(--success)' }}>
-            {compliantCount} <span style={{ fontSize: '1rem', color: 'var(--text-muted)', fontWeight: 500 }}>/ {totalStudents} Eligible</span>
-          </div>
-          <div style={{ fontSize: '0.85rem', color: debarredCount > 0 ? 'var(--danger)' : 'var(--success)', marginTop: '6px', fontWeight: 600 }}>
-            {debarredCount > 0 ? `${debarredCount} Students Under Debarment Risk` : '100% Statutory Compliance'}
-          </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '8px' }}>
-            Minimum 75% requirement for End-Semester hall tickets
+          <div style={{ fontSize: '1.9rem', fontWeight: 700, marginTop: '6px' }}>{totalTeachers}</div>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '8px' }}>
+            Assigned across {deptNames.length} academic departments
           </div>
         </div>
 
-        {/* KPI 4: Class Sections */}
-        <div
-          className="card clickable"
-          onClick={() => onNavigateTab('classes')}
-          style={{ padding: '22px', background: 'var(--bg-surface)' }}
-        >
+        <div className="card clickable" onClick={() => onNavigateTab('students')}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
+              Attendance Standing (&ge;75%)
+            </span>
+            <ShieldCheck size={18} color="var(--success)" />
+          </div>
+          <div style={{ fontSize: '1.9rem', fontWeight: 700, marginTop: '6px' }}>
+            {studentsWithRecords.length > 0 ? `${compliantCount} / ${studentsWithRecords.length}` : 'No records yet'}
+          </div>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '8px' }}>
+            {studentsWithRecords.length > 0
+              ? `${debarredCount} below 75% threshold`
+              : 'Attendance figures update as sessions are marked'}
+          </div>
+        </div>
+
+        <div className="card clickable" onClick={() => onNavigateTab('classes')}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
               Active Class Sections
-            </div>
-            <BookOpen size={20} color="var(--primary-500)" />
+            </span>
+            <BookOpen size={18} color="var(--primary-500)" />
           </div>
-          <div style={{ fontSize: '2rem', fontWeight: 800, marginTop: '8px', color: 'var(--text-primary)' }}>
-            {totalClasses}
-          </div>
-          <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '6px' }}>
-            Cohort classes binding subjects & faculty
-          </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '8px' }}>
-            CS101, CS102, CS103 Section Offerings
+          <div style={{ fontSize: '1.9rem', fontWeight: 700, marginTop: '6px' }}>{totalClasses}</div>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <span>Manage sections &amp; enrollments</span>
+            <ArrowRight size={13} />
           </div>
         </div>
 
-        {/* KPI 5: Weekly Timetable Slots */}
-        <div
-          className="card clickable"
-          onClick={() => onNavigateTab('timetable')}
-          style={{ padding: '22px', background: 'var(--bg-surface)' }}
-        >
+        <div className="card clickable" onClick={() => onNavigateTab('timetable')}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
-              Weekly Timetable Matrix
-            </div>
-            <Calendar size={20} color="#f59e0b" />
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
+              Weekly Timetable Slots
+            </span>
+            <Calendar size={18} color="var(--info)" />
           </div>
-          <div style={{ fontSize: '2rem', fontWeight: 800, marginTop: '8px', color: 'var(--text-primary)' }}>
-            {totalSlots}
-          </div>
-          <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '6px' }}>
-            Multi-dimensional recurring lecture slots
-          </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '8px' }}>
-            With automated faculty & room clash detection
+          <div style={{ fontSize: '1.9rem', fontWeight: 700, marginTop: '6px' }}>{totalSlots}</div>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <span>Monday – Saturday conflict-free grid</span>
+            <ArrowRight size={13} />
           </div>
         </div>
 
-        {/* KPI 6: Examination Schedules */}
-        <div
-          className="card clickable"
-          onClick={() => onNavigateTab('exams')}
-          style={{ padding: '22px', background: 'var(--bg-surface)' }}
-        >
+        <div className="card clickable" onClick={() => onNavigateTab('exams')}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
-              Examination Papers
-            </div>
-            <FileText size={20} color="var(--danger)" />
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
+              Exams &amp; Notice Board
+            </span>
+            <FileText size={18} color="var(--warning)" />
           </div>
-          <div style={{ fontSize: '2rem', fontWeight: 800, marginTop: '8px', color: 'var(--text-primary)' }}>
-            {totalExams}
-          </div>
-          <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '6px' }}>
-            Scheduled Autumn 2026 Papers
-          </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '8px' }}>
-            With official downloadable circular media
+          <div style={{ fontSize: '1.9rem', fontWeight: 700, marginTop: '6px' }}>{totalExams}</div>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '8px' }}>
+            {totalNotices} active institutional notices
           </div>
         </div>
       </div>
 
-      {/* Two Column Section: Quick Operations & Recent Notices */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
-        {/* Quick Academic Navigation Actions */}
-        <div className="card" style={{ padding: '24px', background: 'var(--bg-surface)' }}>
-          <h3 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '16px' }}>
-            Academic Head Management Quick Launch
-          </h3>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <button
-              className="btn btn-secondary"
-              style={{ justifyContent: 'space-between', padding: '12px 16px' }}
-              onClick={() => onNavigateTab('students')}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <UserPlus size={18} color="var(--primary-500)" />
-                <span style={{ fontWeight: 600 }}>Register & Manage Independent Students</span>
-              </div>
-              <ArrowRight size={16} />
+      {/* Departmental Breakdown Table + Quick Navigation */}
+      <div className="grid-kpi-2">
+        <div className="card">
+          <div className="card-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Building2 size={18} color="var(--primary-500)" />
+              <h3 className="card-title">Departmental Summary</h3>
+            </div>
+            <button className="btn btn-secondary" onClick={() => onNavigateTab('hierarchy')}>
+              <Layers size={14} />
+              <span>Topology</span>
             </button>
-
-            <button
-              className="btn btn-secondary"
-              style={{ justifyContent: 'space-between', padding: '12px 16px' }}
-              onClick={() => onNavigateTab('teachers')}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <GraduationCap size={18} color="#8b5cf6" />
-                <span style={{ fontWeight: 600 }}>Faculty Directory & Weekly Timetables</span>
-              </div>
-              <ArrowRight size={16} />
-            </button>
-
-            <button
-              className="btn btn-secondary"
-              style={{ justifyContent: 'space-between', padding: '12px 16px' }}
-              onClick={() => onNavigateTab('timetable')}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <Calendar size={18} color="#f59e0b" />
-                <span style={{ fontWeight: 600 }}>Build Multi-Dimensional Timetable Matrix</span>
-              </div>
-              <ArrowRight size={16} />
-            </button>
-
-            <button
-              className="btn btn-secondary"
-              style={{ justifyContent: 'space-between', padding: '12px 16px' }}
-              onClick={() => onNavigateTab('exams')}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <FileText size={18} color="var(--danger)" />
-                <span style={{ fontWeight: 600 }}>Schedule Exam Papers & Upload Circular Media</span>
-              </div>
-              <ArrowRight size={16} />
-            </button>
+          </div>
+          <div className="table-container">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Department</th>
+                  <th>Faculty</th>
+                  <th>Students</th>
+                  <th>Sections</th>
+                  <th>Biometrics</th>
+                </tr>
+              </thead>
+              <tbody>
+                {deptRows.map(row => (
+                  <tr key={row.dept}>
+                    <td style={{ fontWeight: 600 }}>{row.dept}</td>
+                    <td>{row.facultyCount}</td>
+                    <td>{row.studentCount}</td>
+                    <td>{row.sectionCount}</td>
+                    <td>
+                      <span className="badge badge-secondary">
+                        {row.faceCount} / {row.studentCount}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
 
-        {/* Live Institutional Broadcasts Feed */}
-        <div className="card" style={{ padding: '24px', background: 'var(--bg-surface)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="card">
+          <div className="card-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Bell size={18} color="var(--primary-500)" />
-              <span>Campus Notice Board</span>
-            </h3>
-            <button
-              className="btn btn-secondary"
-              style={{ fontSize: '0.75rem', padding: '4px 10px' }}
-              onClick={() => onNavigateTab('notifications')}
-            >
-              View All Notices
-            </button>
+              <h3 className="card-title">Administrative Operations</h3>
+            </div>
+            <span className="badge badge-secondary">Quick Workflows</span>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {(notifications || []).slice(0, 3).map(n => (
-              <div
-                key={n.id}
-                style={{
-                  padding: '12px 14px',
-                  borderRadius: 'var(--radius-sm)',
-                  background: 'var(--bg-surface-elevated)',
-                  border: n.priority === 'URGENT' ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid var(--border-subtle)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '4px'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    {n.priority === 'URGENT' && <span className="badge badge-danger">URGENT</span>}
-                    <strong style={{ fontSize: '0.85rem', color: 'var(--text-primary)' }}>{n.title}</strong>
-                  </div>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{n.date}</span>
-                </div>
-                <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-                  {n.content}
-                </p>
-              </div>
-            ))}
+            <button
+              className="btn btn-secondary"
+              style={{ justifyContent: 'space-between', padding: '12px 14px' }}
+              onClick={() => onNavigateTab('classes')}
+            >
+              <span>1. Create Class Section &amp; Assign Instructor</span>
+              <ArrowRight size={15} />
+            </button>
+            <button
+              className="btn btn-secondary"
+              style={{ justifyContent: 'space-between', padding: '12px 14px' }}
+              onClick={() => onNavigateTab('timetable')}
+            >
+              <span>2. Schedule Weekly Timetable Slots</span>
+              <ArrowRight size={15} />
+            </button>
+            <button
+              className="btn btn-secondary"
+              style={{ justifyContent: 'space-between', padding: '12px 14px' }}
+              onClick={() => onNavigateTab('students')}
+            >
+              <span>3. Batch Enroll Students &amp; Audit Face Profiles</span>
+              <ArrowRight size={15} />
+            </button>
+            <button
+              className="btn btn-primary"
+              style={{ justifyContent: 'space-between', padding: '12px 14px' }}
+              onClick={onOpenGenerateModal}
+            >
+              <span>4. Generate Dated Lecture Sessions</span>
+              <CalendarPlus size={15} />
+            </button>
           </div>
         </div>
       </div>
